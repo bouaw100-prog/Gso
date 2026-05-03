@@ -1,0 +1,2337 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GSO – Plateforme Scolaire</title>
+<meta name="description" content="Plateforme numérique scolaire GSO – Inscriptions et résultats en ligne">
+<meta name="theme-color" content="#1B4F72">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GSO">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script>
+  (function(){
+    try {
+      if (!window.firebase) throw new Error('Firebase SDK non chargÃ©');
+      firebase.initializeApp({
+        apiKey:            "AIzaSyBrhVH8neXVU-ZaXFGN-jzEojAUuEqFp_M",
+        authDomain:        "gso-plateforme.firebaseapp.com",
+        projectId:         "gso-plateforme",
+        storageBucket:     "gso-plateforme.firebasestorage.app",
+        messagingSenderId: "711199401506",
+        appId:             "1:711199401506:web:671a789ed38d752d000c7b"
+      });
+      window._auth = firebase.auth();
+      window._db   = firebase.firestore();
+      window._fb = {
+        createUserWithEmailAndPassword: (a,e,p) => a.createUserWithEmailAndPassword(e,p),
+        signInWithEmailAndPassword:     (a,e,p) => a.signInWithEmailAndPassword(e,p),
+        signOut:            (a)    => a.signOut(),
+        onAuthStateChanged: (a,cb) => a.onAuthStateChanged(cb),
+        doc:    (db,col,id) => db.collection(col).doc(id),
+        setDoc: (ref,data,opts) => opts&&opts.merge ? ref.set(data,{merge:true}) : ref.set(data),
+        getDoc: async (ref) => { const s=await ref.get(); return {exists:()=>s.exists, data:()=>s.exists?s.data():null}; },
+        collection: (db,col) => db.collection(col),
+        addDoc: (ref,data) => ref.add(data),
+        getDocs: async (ref) => { const s=await ref.get(); return {docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))}; },
+        updateDoc: (ref,data) => ref.update(data),
+        query: (ref,w) => w ? ref.where(w.field,w.op,w.value) : ref,
+        where: (f,op,v) => ({field:f,op:op,value:v}),
+      };
+    } catch (e) {
+      console.warn('Firebase indisponible, mode dÃ©monstration activÃ©:', e.message);
+      window._auth = null;
+      window._db = null;
+      window._fb = null;
+    } finally {
+      window._fbReady = true;
+      document.dispatchEvent(new Event('fbReady'));
+    }
+  })();
+</script>
+<style>
+:root{--p:#1B4F72;--pl:#2E86C1;--pp:#EBF5FB;--a:#F39C12;--s:#1E8449;--sl:#EAFAF1;--d:#C0392B;--dl:#FDEDEC;--w:#B7770D;--wl:#FDEBD0;--t:#1a1a2e;--tm:#6b7280;--tl:#9ca3af;--bg:#f0f4f8;--bgc:#fff;--br:#e2e8f0;--brs:#cbd5e1;--r:10px;--rs:6px;--rl:16px;--sw:240px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--t);font-size:14px;line-height:1.6;min-height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--brs);border-radius:3px}
+
+/* LOADING */
+#loader{position:fixed;inset:0;background:#0f2744;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;color:#fff}
+.l-logo{font-family:'Playfair Display',serif;font-size:2.5rem}.l-logo span{color:var(--a)}
+.spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.2);border-top-color:var(--a);border-radius:50%;animation:sp .7s linear infinite;margin-top:1.5rem}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* LANDING */
+#land{min-height:100vh;background:linear-gradient(135deg,#0f2744,#1B4F72 50%,#2E86C1);display:none;flex-direction:column;align-items:center;justify-content:center;padding:2rem;position:relative;overflow:hidden}
+#land::before{content:'';position:absolute;width:600px;height:600px;background:radial-gradient(circle,rgba(46,134,193,.15),transparent 70%);top:-100px;right:-100px;border-radius:50%}
+.l-title{font-family:'Playfair Display',serif;font-size:3rem;color:#fff;position:relative;z-index:1}.l-title span{color:var(--a)}
+.l-sub{color:rgba(255,255,255,.65);font-size:1rem;margin:.5rem 0 2.5rem;font-weight:300;position:relative;z-index:1;text-align:center}
+.r-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;width:100%;max-width:560px;position:relative;z-index:1}
+.r-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:var(--rl);padding:1.5rem;cursor:pointer;text-align:center;transition:all .25s}
+.r-btn:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);transform:translateY(-2px)}
+.r-icon{font-size:2rem;display:block;margin-bottom:.6rem}
+.r-name{color:#fff;font-size:.95rem;font-weight:600;margin-bottom:3px}
+.r-desc{color:rgba(255,255,255,.5);font-size:.78rem}
+
+/* MODAL */
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.ov.open{display:flex}
+.modal{background:var(--bgc);border-radius:var(--rl);padding:2rem;width:100%;max-width:420px;box-shadow:0 20px 40px rgba(0,0,0,.15);animation:su .25s ease;max-height:92vh;overflow-y:auto}
+@keyframes su{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.m-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.m-title{font-size:1.1rem;font-weight:700}
+.m-tabs{display:flex;border-bottom:2px solid var(--br);margin-bottom:1.5rem}
+.m-tab{flex:1;text-align:center;padding:9px;font-size:.875rem;font-weight:500;cursor:pointer;color:var(--tm);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.m-tab.on{color:var(--p);border-bottom-color:var(--p)}
+.no-reg{background:var(--dl);border-left:3px solid var(--d);border-radius:var(--rs);padding:12px 14px;font-size:.85rem;color:var(--d);margin-bottom:1rem}
+
+/* APP */
+#app{display:none;min-height:100vh}
+#app.on{display:flex}
+.side{width:var(--sw);background:#0f2744;min-height:100vh;position:fixed;left:0;top:0;display:flex;flex-direction:column;z-index:50}
+.s-head{padding:1.5rem 1.25rem 1rem;border-bottom:1px solid rgba(255,255,255,.08)}
+.s-logo{font-family:'Playfair Display',serif;font-size:1.5rem;color:#fff}.s-logo span{color:var(--a)}
+.s-yr{font-size:.72rem;color:rgba(255,255,255,.4);margin-top:2px}
+.s-usr{padding:1rem 1.25rem;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.s-name{font-size:.82rem;font-weight:500;color:#fff}
+.s-role{font-size:.72rem;color:rgba(255,255,255,.45)}
+.s-nav{padding:1rem 0;flex:1;overflow-y:auto}
+.s-sec{font-size:.65rem;font-weight:600;letter-spacing:.08em;color:rgba(255,255,255,.3);padding:.5rem 1.25rem .3rem;text-transform:uppercase}
+.n-item{display:flex;align-items:center;gap:10px;padding:9px 1.25rem;cursor:pointer;color:rgba(255,255,255,.6);font-size:.85rem;border-left:3px solid transparent;transition:all .15s}
+.n-item:hover{background:rgba(255,255,255,.06);color:#fff}
+.n-item.on{background:rgba(46,134,193,.2);color:#fff;border-left-color:var(--pl)}
+.n-icon{width:18px;text-align:center}
+.n-bdg{margin-left:auto;background:var(--a);color:#fff;font-size:.65rem;font-weight:700;padding:1px 6px;border-radius:10px}
+.s-foot{padding:1rem 1.25rem;border-top:1px solid rgba(255,255,255,.08)}
+.out-btn{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.4);font-size:.82rem;cursor:pointer;transition:color .15s}
+.out-btn:hover{color:#fff}
+
+/* MAIN */
+.main{margin-left:var(--sw);flex:1;min-height:100vh;display:flex;flex-direction:column}
+.tbar{background:var(--bgc);border-bottom:1px solid var(--br);padding:14px 2rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.p-title{font-size:1.1rem;font-weight:700}
+.p-crumb{font-size:.75rem;color:var(--tm)}
+.cnt{padding:1.5rem 2rem;flex:1}
+.pg{display:none}.pg.on{display:block;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* COMPONENTS */
+.card{background:var(--bgc);border:1px solid var(--br);border-radius:var(--r);padding:1.25rem;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:1rem}
+.c-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.c-title{font-size:.85rem;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.04em}
+.sg{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.sc{background:var(--bgc);border:1px solid var(--br);border-radius:var(--r);padding:1.25rem;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.sl{font-size:.78rem;color:var(--tm);font-weight:500}
+.sv{font-size:1.8rem;font-weight:700;line-height:1;margin:6px 0}
+.ss{font-size:.72rem;color:var(--tl)}
+.si{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;margin-bottom:6px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+.fg{margin-bottom:1rem}
+.fl{display:block;font-size:.82rem;font-weight:500;margin-bottom:5px}
+.fc{width:100%;padding:9px 12px;border:1px solid var(--br);border-radius:var(--rs);font-size:.875rem;font-family:'Outfit',sans-serif;background:var(--bgc);color:var(--t);outline:none;transition:border-color .15s,box-shadow .15s}
+.fc:focus{border-color:var(--pl);box-shadow:0 0 0 3px rgba(46,134,193,.12)}
+.fc::placeholder{color:var(--tl)}
+.fc:disabled{background:var(--bg);cursor:not-allowed}
+.fh{font-size:.75rem;color:var(--tm);margin-top:3px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:var(--rs);font-size:.875rem;font-family:'Outfit',sans-serif;font-weight:500;cursor:pointer;transition:all .15s;border:1px solid transparent}
+.bp{background:var(--p);color:#fff;border-color:var(--p)}.bp:hover{background:#154360}.bp:disabled{background:var(--brs);cursor:not-allowed}
+.bs{background:var(--bg);color:var(--t);border-color:var(--br)}.bs:hover{background:var(--br)}
+.bsu{background:var(--s);color:#fff}.bsu:hover{background:#196F3D}
+.bd{background:var(--d);color:#fff}.bd:hover{background:#A93226}
+.bo{background:transparent;border-color:var(--br);color:var(--t)}.bo:hover{background:var(--bg)}
+.bw{background:var(--a);color:#fff}
+.bsm{padding:5px 12px;font-size:.78rem}
+.bfl{width:100%;justify-content:center}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+thead th{text-align:left;padding:10px 12px;font-size:.75rem;font-weight:600;color:var(--tm);text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--br);background:var(--bg)}
+tbody td{padding:11px 12px;border-bottom:1px solid var(--br);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#f8fafc}
+.bdg{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600}
+.blu{background:var(--pp);color:var(--p)}.bgr{background:var(--sl);color:var(--s)}.brd{background:var(--dl);color:var(--d)}.bam{background:var(--wl);color:var(--w)}.bgray{background:#f3f4f6;color:#6b7280}
+.alt{padding:10px 14px;border-radius:var(--rs);font-size:.85rem;margin-bottom:1rem;border-left:3px solid}
+.ai{background:var(--pp);color:var(--p);border-color:var(--pl)}
+.as{background:var(--sl);color:var(--s);border-color:var(--s)}
+.aw{background:var(--wl);color:var(--w);border-color:var(--a)}
+.adr{background:var(--dl);color:var(--d);border-color:var(--d)}
+.av{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
+.av-lg{width:52px;height:52px;font-size:18px}
+.avbl{background:#DBEAFE;color:#1e40af}.avgr{background:#DCFCE7;color:#166534}.avam{background:#FEF3C7;color:#92400e}.avpu{background:#EDE9FE;color:#5b21b6}
+.div{height:1px;background:var(--br);margin:1rem 0}
+.tabs{display:flex;border-bottom:2px solid var(--br);margin-bottom:1.5rem}
+.tab{padding:10px 20px;font-size:.875rem;font-weight:500;color:var(--tm);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.tab:hover{color:var(--p)}.tab.on{color:var(--p);border-bottom-color:var(--p)}
+.nc{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:28px;border-radius:6px;font-weight:700;font-size:.9rem;padding:0 8px}
+.nex{background:#DCFCE7;color:#166534}.nbi{background:#DBEAFE;color:#1e40af}.npa{background:#FEF3C7;color:#92400e}.nfa{background:#FFE4E6;color:#9f1239}
+.prg{height:6px;background:var(--br);border-radius:3px;overflow:hidden}
+.prg-b{height:100%;border-radius:3px}.prg-bl{background:var(--pl)}.prg-gr{background:var(--s)}
+.emp{text-align:center;padding:3rem 1rem;color:var(--tm)}
+.emp-i{font-size:3rem;margin-bottom:1rem}
+.emp-t{font-size:1rem;font-weight:600;margin-bottom:4px}
+.upz{border:2px dashed var(--brs);border-radius:var(--r);padding:2rem;text-align:center;cursor:pointer;transition:all .2s;color:var(--tm)}
+.upz:hover{border-color:var(--pl);background:var(--pp);color:var(--p)}
+.srch{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--br);border-radius:var(--rs);padding:8px 12px;margin-bottom:1rem}
+.srch input{border:none;background:transparent;outline:none;font-family:'Outfit',sans-serif;font-size:.875rem;color:var(--t);flex:1}
+.tli{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--br);align-items:flex-start}
+.tli:last-child{border-bottom:none}
+.tld{width:10px;height:10px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.tdgr{background:var(--s)}.tdam{background:var(--a)}.tdbl{background:var(--pl)}.tdrd{background:var(--d)}
+.bul{border:2px solid var(--br);border-radius:var(--r);overflow:hidden;margin-bottom:1rem}
+.bul-h{background:var(--p);color:#fff;padding:1rem 1.5rem;display:flex;justify-content:space-between;align-items:center}
+.bul-sc{font-size:1.1rem;font-weight:700;font-family:'Playfair Display',serif}
+.fw-notice{background:var(--wl);border:1px solid var(--a);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1rem;font-size:.85rem;color:var(--w)}
+.fw-notice strong{display:block;margin-bottom:4px}
+.toast{position:fixed;bottom:24px;right:24px;background:#1a1a2e;color:#fff;padding:12px 20px;border-radius:var(--r);font-size:.875rem;font-weight:500;box-shadow:0 10px 15px rgba(0,0,0,.1);z-index:999;display:none}
+.toast.show{display:block;animation:ti .3s ease}
+@keyframes ti{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media print{.side,.tbar,.btn,.tabs{display:none!important}.main{margin-left:0}.cnt{padding:0}}
+@media(max-width:768px){
+  :root{--sw:0px}
+  .side{display:none}
+  .main{margin-left:0!important}
+  .sg{grid-template-columns:repeat(2,1fr)}
+  .g2,.g3{grid-template-columns:1fr}
+  .cnt{padding:1rem}
+  .tbar{padding:12px 1rem}
+  .mob-menu{display:flex!important}
+}
+.mob-menu{display:none;cursor:pointer;font-size:1.3rem;margin-right:10px}
+.side-open .side{display:flex!important;position:fixed;z-index:200;width:240px}
+.side-open .side-backdrop{display:block!important}
+.side-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:199}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="l-logo">G<span>SO</span></div>
+  <div style="font-size:.85rem;opacity:.6;margin-top:.5rem">Chargement...</div>
+  <div class="spin"></div>
+</div>
+
+<!-- LANDING -->
+<div id="land" style="display:none">
+  <div class="l-title">G<span>SO</span></div>
+  <p class="l-sub">Plateforme numérique scolaire · Collège &amp; Lycée · 2025/2026</p>
+  <div class="r-grid">
+    <div class="r-btn" onclick="openM('eleve')"><span class="r-icon">🎓</span><div class="r-name">Espace Élève</div><div class="r-desc">Inscription &amp; résultats</div></div>
+    <div class="r-btn" onclick="openM('parent')"><span class="r-icon">👨‍👩‍👧</span><div class="r-name">Espace Parent</div><div class="r-desc">Suivi de votre enfant</div></div>
+    <div class="r-btn" onclick="openM('prof')"><span class="r-icon">📝</span><div class="r-name">Espace Professeur</div><div class="r-desc">Saisie des notes</div></div>
+    <div class="r-btn" onclick="openM('admin')"><span class="r-icon">⚙️</span><div class="r-name">Administration</div><div class="r-desc">Gestion complète</div></div>
+  </div>
+  <p style="color:rgba(255,255,255,.3);font-size:.75rem;margin-top:2rem">Année scolaire 2025 – 2026</p>
+</div>
+
+<!-- AUTH MODAL -->
+<div class="ov" id="authOv">
+<div class="modal">
+  <div class="m-head">
+    <div class="m-title" id="mTitle">Connexion</div>
+    <button class="btn bo bsm" onclick="closeM()">✕</button>
+  </div>
+
+  <!-- Tabs : inscription masquée pour prof/admin -->
+  <div class="m-tabs" id="mTabs">
+    <div class="m-tab on" id="tabL" onclick="switchT('login')">Se connecter</div>
+    <div class="m-tab" id="tabR" onclick="switchT('reg')">Créer un compte</div>
+  </div>
+
+  <!-- CONNEXION -->
+  <div id="fLogin">
+    <div class="fg"><label class="fl">Email</label><input class="fc" type="email" id="lEmail" placeholder="votre@email.com"></div>
+    <div class="fg"><label class="fl">Mot de passe</label><input class="fc" type="password" id="lPwd" placeholder="••••••••"></div>
+    <div class="adr" id="lErr" style="display:none"></div>
+    <button class="btn bp bfl" id="lBtn" onclick="doLogin()">Se connecter</button>
+    <p style="font-size:.75rem;color:var(--tm);text-align:center;margin-top:10px">Démo sans Firebase : laissez l'email vide</p>
+  </div>
+
+  <!-- INSCRIPTION -->
+  <div id="fReg" style="display:none">
+    <!-- Bloqué pour prof/admin -->
+    <div class="no-reg" id="noReg" style="display:none">
+      ⛔ La création de compte est réservée aux <strong>élèves</strong> et <strong>parents</strong>.<br>
+      Pour un accès professeur, contactez l'administration de GSO.
+    </div>
+    <div id="regForm">
+      <div class="fg"><label class="fl">Nom complet *</label><input class="fc" id="rNom" placeholder="Prénom Nom"></div>
+      <div class="fg"><label class="fl">Email *</label><input class="fc" type="email" id="rEmail" placeholder="votre@email.com"></div>
+      <div class="fg"><label class="fl">Mot de passe *</label><input class="fc" type="password" id="rPwd" placeholder="Minimum 6 caractères"><div class="fh">Au moins 6 caractères</div></div>
+      <!-- Champs élève -->
+      <div id="rEleveF" style="display:none">
+        <div class="g2">
+          <div class="fg"><label class="fl">Date de naissance</label><input class="fc" type="date" id="rDob"></div>
+          <div class="fg"><label class="fl">Sexe</label><select class="fc" id="rSexe"><option value="F">Féminin</option><option value="M">Masculin</option></select></div>
+        </div>
+        <div class="fg"><label class="fl">Classe souhaitée *</label>
+          <select class="fc" id="rClasse"><option>6ème A</option><option>6ème B</option><option>5ème A</option><option>5ème B</option><option>4ème A</option><option>4ème B</option><option>3ème A</option><option>3ème B</option><option>2nde A</option><option>2nde B</option><option>1ère S</option><option>1ère L</option><option>Tle S</option><option>Tle L</option></select>
+        </div>
+        <div class="fg"><label class="fl">Téléphone parent</label><input class="fc" id="rTel" placeholder="+221 77 000 00 00"></div>
+      </div>
+      <!-- Champs parent -->
+      <div id="rParentF" style="display:none">
+        <div class="fg"><label class="fl">Téléphone</label><input class="fc" id="rPTel" placeholder="+221 77 000 00 00"></div>
+      </div>
+      <div class="adr" id="rErr" style="display:none"></div>
+      <button class="btn bp bfl" id="rBtn" onclick="doRegister()">Créer mon compte</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+  <aside class="side">
+    <div class="s-head"><div class="s-logo">G<span>SO</span></div><div class="s-yr">Année scolaire 2025 – 2026</div></div>
+    <div class="s-usr"><div class="av" id="sAv"></div><div><div class="s-name" id="sName">–</div><div class="s-role" id="sRole">–</div></div></div>
+    <nav class="s-nav" id="sNav"></nav>
+    <div class="s-foot"><div class="out-btn" onclick="doLogout()">🚪 Se déconnecter</div></div>
+  </aside>
+  <div class="main">
+    <div class="tbar">
+      <div style="display:flex;align-items:center">
+        <span class="mob-menu" onclick="toggleSide()">☰</span>
+        <div><div class="p-title" id="pTitle">Tableau de bord</div><div class="p-crumb" id="pCrumb">GSO › Accueil</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px"><div class="av" id="tAv"></div></div>
+    </div>
+    <div class="side-backdrop" onclick="toggleSide()"></div>
+    <div class="cnt" id="cnt"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────
+let CU=null,CUD=null,CR=null,MR=null;
+const CLASSES=['6ème A','6ème B','5ème A','5ème B','4ème A','4ème B','3ème A','3ème B','2nde A','2nde B','1ère S','1ère L','Tle S','Tle L'];
+const MATIERES=['Mathématiques','Français','Physique-Chimie','SVT','Histoire-Géo','Anglais','Espagnol','EPS','Philosophie','Informatique'];
+
+// ─────────────────────────────────────────────────────
+// FIREBASE HELPERS
+// ─────────────────────────────────────────────────────
+function fbOk(){try{return !!(window._auth&&window._db&&window._auth.app?.options?.apiKey&&window._auth.app.options.apiKey!=='VOTRE_API_KEY')}catch{return false}}
+async function fbSet(p,id,d){await window._db.collection(p).doc(id).set(d,{merge:true})}
+async function fbGet(p,id){
+  try {
+    const ref = window._db.collection(p).doc(id);
+    const s = await ref.get();
+    console.log('fbGet', p, id, 'exists:', s.exists, 'data:', s.data());
+    return s.exists ? s.data() : null;
+  } catch(e) { console.error('fbGet error:', e); return null; }
+}
+async function fbAdd(p,d){return window._db.collection(p).add(d)}
+async function fbQ(p,f,op,v){const s=await window._db.collection(p).where(f,op,v).get();return s.docs.map(d=>({id:d.id,...d.data()}))}
+async function fbAll(p){const s=await window._db.collection(p).get();return s.docs.map(d=>({id:d.id,...d.data()}))}
+async function fbUpd(p,id,d){await window._db.collection(p).doc(id).update(d)}
+
+// ─────────────────────────────────────────────────────
+// MODAL
+// ─────────────────────────────────────────────────────
+function openM(role){
+  MR=role;
+  const titles={eleve:'Espace Élève',parent:'Espace Parent',prof:'Espace Professeur',admin:'Administration'};
+  document.getElementById('mTitle').textContent=titles[role];
+  const canReg=role==='eleve'||role==='parent';
+  document.getElementById('tabR').style.display=canReg?'':'none';
+  switchT('login');
+  document.getElementById('lEmail').value='';
+  document.getElementById('lPwd').value='';
+  document.getElementById('lErr').style.display='none';
+  document.getElementById('authOv').classList.add('open');
+}
+function closeM(){document.getElementById('authOv').classList.remove('open')}
+
+function switchT(t){
+  document.getElementById('fLogin').style.display=t==='login'?'':'none';
+  document.getElementById('fReg').style.display=t==='reg'?'':'none';
+  document.getElementById('tabL').classList.toggle('on',t==='login');
+  document.getElementById('tabR').classList.toggle('on',t==='reg');
+  if(t==='reg'){
+    const ok=MR==='eleve'||MR==='parent';
+    document.getElementById('noReg').style.display=ok?'none':'';
+    document.getElementById('regForm').style.display=ok?'':'none';
+    document.getElementById('rEleveF').style.display=MR==='eleve'?'':'none';
+    document.getElementById('rParentF').style.display=MR==='parent'?'':'none';
+    document.getElementById('rErr').style.display='none';
+    ['rNom','rEmail','rPwd'].forEach(i=>document.getElementById(i).value='');
+  }
+}
+
+// ─────────────────────────────────────────────────────
+// LOGIN
+// ─────────────────────────────────────────────────────
+function demoLogin(){
+  const role = MR || 'eleve';
+  const profiles = {
+    eleve:{uid:'demo-eleve',nom:'Ã‰lÃ¨ve DÃ©mo',email:'eleve@demo.gso',role:'eleve',classe:'6Ã¨me A',sexe:'F',dob:'2012-01-15',statut:'en_attente'},
+    parent:{uid:'demo-parent',nom:'Parent DÃ©mo',email:'parent@demo.gso',role:'parent',tel:'+221 77 000 00 00',enfants:[]},
+    prof:{uid:'demo-prof',nom:'Professeur DÃ©mo',email:'prof@demo.gso',role:'prof',matiere:'MathÃ©matiques',classes:['6Ã¨me A','5Ã¨me A']},
+    admin:{uid:'demo-admin',nom:'Directeur GSO',email:'admin@demo.gso',role:'admin'}
+  };
+  CU = {uid:profiles[role].uid,email:profiles[role].email,updatePassword:async()=>{}};
+  CUD = profiles[role];
+  CR = role;
+  closeM();
+  startApp();
+  showToast('Mode dÃ©monstration activÃ©');
+}
+async function doLogin(){
+  const email = document.getElementById('lEmail').value.trim();
+  const pwd   = document.getElementById('lPwd').value;
+  const btn   = document.getElementById('lBtn');
+  const err   = document.getElementById('lErr');
+  err.style.display = 'none';
+
+  if(!fbOk()){
+    demoLogin(); return;
+  }
+
+  if(!email || !pwd){
+    err.textContent = 'Veuillez remplir tous les champs.';
+    err.style.display = ''; return;
+  }
+
+  btn.innerHTML = 'Connexion en cours...'; btn.disabled = true;
+
+  try {
+    // 1. Connexion Auth
+    const cred = await firebase.auth().signInWithEmailAndPassword(email, pwd);
+    const uid  = cred.user.uid;
+    console.log('Auth OK, UID:', uid, 'Role attendu:', MR);
+
+    // 2. Lecture Firestore avec timeout
+    let prof = null;
+    try {
+      const snap = await firebase.firestore().collection('users').doc(uid).get();
+      console.log('Snap exists:', snap.exists);
+      if(snap.exists) prof = snap.data();
+      console.log('Profile:', prof);
+    } catch(fe) {
+      console.error('Firestore error:', fe);
+      // Si Firestore échoue mais Auth ok, créer profil admin automatiquement
+      if(MR === 'admin') {
+        prof = { role:'admin', nom:'Directeur GSO', email: email };
+        await firebase.firestore().collection('users').doc(uid).set(prof);
+        console.log('Profil admin créé automatiquement');
+      }
+    }
+
+    if(!prof){
+      // Dernier recours : créer le profil si admin
+      if(MR === 'admin'){
+        prof = { role:'admin', nom:'Directeur GSO', email: email };
+        await firebase.firestore().collection('users').doc(uid).set(prof);
+        console.log('Profil créé en dernier recours');
+      } else {
+        await firebase.auth().signOut();
+        throw new Error('Profil introuvable. Contactez l\'administration.');
+      }
+    }
+
+    if(prof.role !== MR){
+      await firebase.auth().signOut();
+      throw new Error('Ce compte est un compte "'+prof.role+'". Utilisez le bon espace.');
+    }
+
+    CU = cred.user; CUD = prof; CR = prof.role;
+    closeM(); startApp();
+
+  } catch(e) {
+    console.error('Login error:', e);
+    const msgs = {
+      'auth/user-not-found'   : 'Aucun compte avec cet email.',
+      'auth/wrong-password'   : 'Mot de passe incorrect.',
+      'auth/invalid-email'    : 'Email invalide.',
+      'auth/invalid-credential':'Email ou mot de passe incorrect.',
+      'auth/too-many-requests': 'Trop de tentatives. Attendez quelques minutes.',
+    };
+    err.textContent = msgs[e.code] || e.message;
+    err.style.display = '';
+  }
+  btn.innerHTML = 'Se connecter'; btn.disabled = false;
+}
+
+async function doRegister(){
+  if(MR!=='eleve'&&MR!=='parent')return;
+  if(!fbOk()){showToast('⚠️ Configurez Firebase pour activer les inscriptions');return}
+  const nom=document.getElementById('rNom').value.trim();
+  const email=document.getElementById('rEmail').value.trim();
+  const pwd=document.getElementById('rPwd').value;
+  const err=document.getElementById('rErr');
+  const btn=document.getElementById('rBtn');
+  err.style.display='none';
+  if(!nom||!email||!pwd){err.textContent='Veuillez remplir tous les champs obligatoires.';err.style.display='';return}
+  if(pwd.length<6){err.textContent='Le mot de passe doit contenir au moins 6 caractères.';err.style.display='';return}
+  btn.innerHTML='<div class="spin" style="border-color:rgba(255,255,255,.3);border-top-color:#fff;width:16px;height:16px"></div> Création...';btn.disabled=true;
+  try{
+    const{createUserWithEmailAndPassword}=window._fb;
+    const cred=await createUserWithEmailAndPassword(window._auth,email,pwd);
+    const uid=cred.user.uid;
+    let profile={nom,email,role:MR,createdAt:new Date().toISOString()};
+    if(MR==='eleve'){
+      profile.dob=document.getElementById('rDob').value;
+      profile.sexe=document.getElementById('rSexe').value;
+      profile.classe=document.getElementById('rClasse').value;
+      profile.tel=document.getElementById('rTel').value;
+      profile.statut='en_attente';
+      await fbAdd('inscriptions',{userId:uid,nom,email,classe:profile.classe,dob:profile.dob,sexe:profile.sexe,tel:profile.tel,statut:'en_attente',date:new Date().toISOString().split('T')[0]});
+    }
+    if(MR==='parent'){profile.tel=document.getElementById('rPTel').value;profile.enfants=[];}
+    await fbSet('users',uid,profile);
+    CU=cred.user;CUD=profile;CR=MR;
+    closeM();startApp();
+    showToast('✅ Compte créé avec succès !');
+  }catch(e){
+    const m={'auth/email-already-in-use':'Cet email est déjà utilisé.','auth/invalid-email':'Email invalide.','auth/weak-password':'Mot de passe trop faible.'};
+    err.textContent=m[e.code]||e.message;err.style.display='';
+  }
+  btn.innerHTML='Créer mon compte';btn.disabled=false;
+}
+
+// ─────────────────────────────────────────────────────
+// LOGOUT
+// ─────────────────────────────────────────────────────
+async function doLogout(){
+  if(fbOk())await window._fb.signOut(window._auth);
+  CU=null;CUD=null;CR=null;
+  document.getElementById('app').style.display='none';
+  document.getElementById('app').classList.remove('on');
+  document.getElementById('land').style.display='flex';
+}
+
+// ─────────────────────────────────────────────────────
+// START APP
+// ─────────────────────────────────────────────────────
+function startApp(){
+  document.getElementById('land').style.display='none';
+  document.getElementById('app').style.display='flex';
+  document.getElementById('app').classList.add('on');
+  const ini=getIni(CUD.nom);
+  const avc={eleve:'avbl',parent:'avgr',prof:'avam',admin:'avpu'}[CR];
+  const rl={eleve:'Élève',parent:'Parent',prof:'Professeur',admin:'Administration'}[CR];
+  ['sAv','tAv'].forEach(id=>{const el=document.getElementById(id);el.textContent=ini;el.className=`av ${avc}`;});
+  document.getElementById('sName').textContent=CUD.nom;
+  document.getElementById('sRole').textContent=rl;
+  buildNav();
+  const first=getNav()[0];
+  go(first.p,first.l);
+  if(CR === 'admin') setTimeout(updateInsBadge, 500);
+}
+
+// ─────────────────────────────────────────────────────
+// NAV
+// ─────────────────────────────────────────────────────
+function getNav(){return{
+  eleve:[{i:'TB',l:'Tableau de bord',p:'el_dash'},{i:'INS',l:'Mon inscription',p:'el_ins'},{i:'NT',l:'Mes notes',p:'el_notes'},{i:'BUL',l:'Mes bulletins',p:'el_bul'},{i:'ACT',l:'Actualites',p:'el_actu'},{i:'MSG',l:'Messages',p:'el_msg'},{i:'PR',l:'Mon profil',p:'el_prof'}],
+  parent:[{i:'🏠',l:'Tableau de bord',p:'pa_dash'},{i:'👶',l:'Mes enfants',p:'pa_enf'},{i:'📢',l:'Actualités',p:'pa_actu'},{i:'✉️',l:'Notifications',p:'pa_notif'},{i:'✍️',l:'Inscrire un enfant',p:'pa_ins'}],
+  prof:[{i:'TB',l:'Tableau de bord',p:'pr_dash'},{i:'NT',l:'Saisie des notes',p:'pr_notes'},{i:'MSG',l:'Messages',p:'pr_msg'},{i:'DOC',l:'Soumissions',p:'pr_docs'},{i:'CL',l:'Mes classes',p:'pr_cls'}],
+  admin:[{i:'🏠',l:'Tableau de bord',p:'ad_dash'},{i:'✅',l:'Inscriptions',p:'ad_ins'},{i:'👥',l:'Élèves',p:'ad_elv'},{i:'👨‍🏫',l:'Professeurs',p:'ad_prf'},{i:'📊',l:'Résultats',p:'ad_res'},{i:'🏫',l:'Classes',p:'ad_cls'},{i:'💰',l:'Paiements',p:'ad_pay'},{i:'📢',l:'Actualités',p:'ad_actu'},{i:'✉️',l:'Notifications',p:'ad_notif'},{i:'DOC',l:'Docs profs',p:'ad_docs'},{i:'🏛️',l:'Établissement',p:'ad_etab'}],
+}[CR]||[]}
+
+function buildNav(){
+  const nav=document.getElementById('sNav');
+  nav.innerHTML='<div class="s-sec">Menu principal</div>';
+  getNav().forEach(item=>{
+    const el=document.createElement('div');
+    el.className='n-item';el.id='nv_'+item.p;
+    el.innerHTML=`<span class="n-icon">${item.i}</span>${item.l}${item.b?`<span class="n-bdg">${item.b}</span>`:''}`;
+    el.onclick=()=>{ document.getElementById('app').classList.remove('side-open'); go(item.p,item.l); };
+    nav.appendChild(el);
+  });
+}
+
+function go(page,title){
+  document.querySelectorAll('.n-item').forEach(n=>n.classList.remove('on'));
+  document.getElementById('nv_'+page)?.classList.add('on');
+  document.getElementById('pTitle').textContent=title;
+  document.getElementById('pCrumb').textContent=`GSO › ${title}`;
+  const cnt=document.getElementById('cnt');
+  cnt.innerHTML='<div class="emp"><div class="spin" style="width:28px;height:28px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div></div>';
+  setTimeout(()=>{cnt.innerHTML='';const d=document.createElement('div');d.className='pg on';cnt.appendChild(d);render(page,d);},120);
+}
+
+// ─────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────
+function getIni(n=''){return n.split(' ').map(w=>w[0]||'').join('').substring(0,2).toUpperCase()}
+function nCls(n){if(n>=16)return'nex';if(n>=12)return'nbi';if(n>=10)return'npa';return'nfa'}
+function nApp(n){if(n>=16)return'Excellent';if(n>=14)return'Très bien';if(n>=12)return'Bien';if(n>=10)return'Assez bien';if(n>=8)return'Passable';return'Insuffisant'}
+function showToast(m,d=3500){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),d)}
+function stab(g,t){document.querySelectorAll(`[data-tg="${g}"]`).forEach(x=>x.style.display=x.dataset.tab===t?'block':'none');document.querySelectorAll(`[data-ti="${g}"]`).forEach(x=>x.classList.toggle('on',x.dataset.tab===t))}
+function mkTabs(g,items,def){return`<div class="tabs">${items.map(i=>`<div class="tab ${i.id===def?'on':''}" data-ti="${g}" data-tab="${i.id}" onclick="stab('${g}','${i.id}')">${i.label}</div>`).join('')}</div>`}
+function fbNotice(){if(fbOk())return'';return`<div class="fw-notice"><strong>⚠️ Mode démonstration actif</strong>Firebase n'est pas configuré. Les données sont fictives. Voir le fichier LISEZMOI.html pour connecter votre base de données.</div>`}
+function filt(q,id){document.querySelectorAll(`#${id} tr`).forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q.toLowerCase())?'':'none')}
+
+// ─────────────────────────────────────────────────────
+function cleanText(v=''){return String(v).replace(/Ã©/g,'é').replace(/Ã¨/g,'è').replace(/Ãª/g,'ê').replace(/Ã /g,'à').replace(/Â·/g,'-').replace(/â€“/g,'-').replace(/â€”/g,'-')}
+function normStatus(s=''){
+  return cleanText(s).toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z_]/g,'');
+}
+function isValidStatus(s){return ['valide','valid'].includes(normStatus(s))}
+function isRefusedStatus(s){return ['refuse','refused'].includes(normStatus(s))}
+function isPendingStatus(s){return normStatus(s)==='en_attente' || (!isValidStatus(s)&&!isRefusedStatus(s))}
+// RENDER
+// ─────────────────────────────────────────────────────
+function ad_dash(){return`${fbNotice()}
+<div class="sg">
+  <div class="sc"><div class="si" style="background:#DBEAFE">👥</div><div class="sl">Élèves inscrits</div><div class="sv" id="stEl">–</div></div>
+  <div class="sc"><div class="si" style="background:#FEF3C7">⏳</div><div class="sl">En attente</div><div class="sv" style="color:var(--w)" id="stAt">–</div></div>
+  <div class="sc"><div class="si" style="background:#DCFCE7">👨‍🏫</div><div class="sl">Professeurs</div><div class="sv" id="stPr">–</div></div>
+  <div class="sc"><div class="si" style="background:#EDE9FE">🏫</div><div class="sl">Classes</div><div class="sv">${CLASSES.length}</div></div>
+</div>
+<div class="g2">
+  <div class="card">
+    <div class="c-head"><div class="c-title">Inscriptions en attente</div>
+      <button class="btn bsm bw" onclick="go('ad_ins','Inscriptions')">Gérer</button>
+    </div>
+    <div id="dRecentIns"><div class="emp"><div class="emp-i">⏳</div><div class="emp-t">Chargement...</div></div></div>
+  </div>
+  <div class="card">
+    <div class="c-head"><div class="c-title">Activité récente</div></div>
+    <div class="tli"><div class="tld tdgr"></div><div><div style="font-size:.875rem;font-weight:500">Plateforme GSO active</div><div style="font-size:.72rem;color:var(--tm)">Année 2025/2026</div></div></div>
+    <div class="tli"><div class="tld tdbl"></div><div><div style="font-size:.875rem;font-weight:500">${CLASSES.length} classes configurées</div><div style="font-size:.72rem;color:var(--tm)">De la 6ème à la Terminale</div></div></div>
+    <div class="tli"><div class="tld tdam"></div><div><div style="font-size:.875rem;font-weight:500">Notes : D1 + D2 + Composition</div><div style="font-size:.72rem;color:var(--tm)">Calcul automatique des moyennes</div></div></div>
+  </div>
+</div>
+<div class="g2">
+  <div class="card">
+    <div class="c-head"><div class="c-title">💰 Paiements récents</div>
+      <button class="btn bsm bo" onclick="go('ad_pay','Paiements')">Voir tout</button>
+    </div>
+    <div class="emp" style="padding:1.5rem"><div class="emp-i" style="font-size:2rem">💰</div><div class="emp-t">Aucun paiement récent</div></div>
+  </div>
+  <div class="card">
+    <div class="c-head"><div class="c-title">📅 Prochains événements</div></div>
+    <div class="tli"><div class="tld tdam"></div><div><div style="font-size:.875rem;font-weight:500">Compositions T1</div><div style="font-size:.72rem;color:var(--tm)">15–20 Décembre 2025</div></div></div>
+    <div class="tli"><div class="tld tdbl"></div><div><div style="font-size:.875rem;font-weight:500">Conseil de classe T1</div><div style="font-size:.72rem;color:var(--tm)">10 Janvier 2026</div></div></div>
+  </div>
+</div>`}
+
+function pr_dash(){const u=CUD;const cls=u.classes||[];return`${fbNotice()}
+<div class="sg" style="grid-template-columns:repeat(3,1fr)">
+  <div class="sc"><div class="si" style="background:var(--pp)">MAT</div><div class="sl">Matiere</div><div class="sv" style="font-size:1rem">${cleanText(u.matiere||'-')}</div></div>
+  <div class="sc"><div class="si" style="background:#DCFCE7">CL</div><div class="sl">Classes assignees</div><div class="sv">${cls.length}</div></div>
+  <div class="sc"><div class="si" style="background:#FEF3C7">DOC</div><div class="sl">Soumissions</div><div class="sv">-</div></div>
+</div>
+<div class="g2">
+  <div class="card"><div class="c-head"><div class="c-title">Mes classes</div><button class="btn bo bsm" onclick="go('pr_notes','Saisie des notes')">Saisir les notes</button></div>
+  ${cls.length?cls.map(c=>`<div class="tli"><div class="tld tdbl"></div><div><div style="font-weight:600">${cleanText(c)}</div><div style="font-size:.78rem;color:var(--tm)">${cleanText(u.matiere||'Matiere non definie')}</div></div></div>`).join(''):'<div class="emp"><div class="emp-i">CL</div><div class="emp-t">Aucune classe assignee</div></div>'}
+  </div>
+  <div class="card"><div class="c-head"><div class="c-title">Documents a transmettre</div><button class="btn bp bsm" onclick="go('pr_docs','Soumissions')">Ouvrir</button></div>
+    <div class="tli"><div class="tld tdgr"></div><div><div style="font-weight:600">Liste des eleves et notes</div><div style="font-size:.78rem;color:var(--tm)">D1, D2 et composition pour bulletin</div></div></div>
+    <div class="tli"><div class="tld tdam"></div><div><div style="font-weight:600">Lettre d'absence ou requete</div><div style="font-size:.78rem;color:var(--tm)">Message administratif archive</div></div></div>
+  </div>
+</div>`}
+
+function pr_notes(){const u=CUD;const cls=u.classes||[];return`<div class="card"><div class="c-head"><div class="c-title">Saisie des notes</div></div>
+<div class="g3">
+  <div class="fg"><label class="fl">Classe</label><select class="fc" id="ntClasse">${cls.length?cls.map(c=>`<option>${cleanText(c)}</option>`).join(''):'<option>Aucune classe</option>'}</select></div>
+  <div class="fg"><label class="fl">Trimestre</label><select class="fc"><option>T1</option><option>T2</option><option>T3</option></select></div>
+  <div class="fg"><label class="fl">Matiere</label><input class="fc" value="${cleanText(u.matiere||'')}" disabled></div>
+</div>
+<div class="emp"><div class="emp-i">NT</div><div class="emp-t">Aucune liste chargee</div><p style="font-size:.85rem">Utilisez aussi l'onglet Soumissions pour transmettre une liste complete a l'administration.</p></div>
+</div>`}
+
+function pr_docs(){const u=CUD;const cls=u.classes||[];return`${fbNotice()}
+<div class="g2">
+  <div class="card">
+    <div class="c-head"><div class="c-title">Soumettre un document ou une liste</div></div>
+    <div class="g2">
+      <div class="fg"><label class="fl">Type de document</label>
+        <select class="fc" id="pdType">
+          <option value="notes">Liste eleves + notes D1/D2/Composition</option>
+          <option value="absence">Lettre d'absence</option>
+          <option value="requete">Requete administrative</option>
+          <option value="liste">Liste simple des eleves</option>
+        </select>
+      </div>
+      <div class="fg"><label class="fl">Classe</label><select class="fc" id="pdClasse">${cls.length?cls.map(c=>`<option>${cleanText(c)}</option>`).join(''):'<option>Aucune classe</option>'}</select></div>
+      <div class="fg"><label class="fl">Trimestre</label><select class="fc" id="pdTrim"><option value="T1">T1</option><option value="T2">T2</option><option value="T3">T3</option></select></div>
+      <div class="fg"><label class="fl">Objet</label><input class="fc" id="pdObjet" placeholder="Ex: Notes composition T1"></div>
+    </div>
+    <div class="fg"><label class="fl">Fichier joint</label><input class="fc" type="file" id="pdFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png"></div>
+    <div class="fh">Taille conseillee: moins de 500 Ko. Pour les gros fichiers, ajoutez un resume dans le contenu.</div>
+    <div class="fg"><label class="fl">Contenu / remarques</label><textarea class="fc" id="pdMsg" rows="6" placeholder="Collez ici la liste, les notes, la lettre d'absence ou la requete."></textarea></div>
+    <div class="fh">Astuce: pour les notes, utilisez une ligne par eleve: Nom - D1 - D2 - Composition.</div>
+    <button class="btn bp" onclick="submitProfDoc()">Soumettre a l'administration</button>
+  </div>
+  <div class="card">
+    <div class="c-head"><div class="c-title">Mes dernieres soumissions</div></div>
+    <div id="prDocsList"><div class="emp"><div class="emp-i">DOC</div><div class="emp-t">Chargement...</div></div></div>
+  </div>
+</div>`}
+
+function readProfFile(file){
+  return new Promise((resolve,reject)=>{
+    if(!file){resolve(null);return}
+    if(file.size>500000){reject(new Error('Fichier trop volumineux. Maximum 500 Ko environ.'));return}
+    const reader=new FileReader();
+    reader.onload=()=>resolve({name:file.name,type:file.type||'application/octet-stream',size:file.size,dataUrl:reader.result});
+    reader.onerror=()=>reject(new Error('Impossible de lire le fichier.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function submitProfDoc(){
+  const type=document.getElementById('pdType')?.value;
+  const classe=document.getElementById('pdClasse')?.value;
+  const trim=document.getElementById('pdTrim')?.value;
+  const objet=document.getElementById('pdObjet')?.value.trim();
+  const message=document.getElementById('pdMsg')?.value.trim();
+  const file=document.getElementById('pdFile')?.files?.[0]||null;
+  if(!objet){showToast('Objet obligatoire');return}
+  if(!message&&!file){showToast('Ajoutez un contenu ou un fichier');return}
+  try{
+    const attachment=await readProfFile(file);
+    const data={type,classe,trim,objet,message:message||'',attachment,profId:CU?.uid||'',profNom:CUD?.nom||'',matiere:CUD?.matiere||'',statut:'soumis',createdAt:new Date().toISOString()};
+    if(!fbOk()){showToast('Document soumis en mode demo');return}
+    await firebase.firestore().collection('prof_documents').add(data);
+    document.getElementById('pdObjet').value='';
+    document.getElementById('pdMsg').value='';
+    document.getElementById('pdFile').value='';
+    showToast('Document transmis a l administration');
+    loadProfDocs();
+  }catch(e){showToast('Erreur : '+e.message)}
+}
+
+function openProfAttachment(dataUrl,name='document'){
+  if(!dataUrl){showToast('Aucun fichier joint');return}
+  const a=document.createElement('a');
+  a.href=dataUrl;
+  a.download=name;
+  a.target='_blank';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+async function loadProfDocs(){
+  const el=document.getElementById('prDocsList'); if(!el) return;
+  if(!fbOk()){el.innerHTML='<div class="alt aw">Mode demo - connectez Firebase.</div>';return}
+  try{
+    const snap=await firebase.firestore().collection('prof_documents').where('profId','==',CU.uid).get();
+    const docs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    el.innerHTML=docs.length?docs.slice(0,8).map(d=>`<div class="tli"><div class="tld tdbl"></div><div><div style="font-weight:600">${cleanText(d.objet||'-')}</div><div style="font-size:.78rem;color:var(--tm)">${cleanText(d.classe||'-')} - ${cleanText(d.type||'-')} - ${new Date(d.createdAt).toLocaleDateString('fr-FR')}</div></div></div>`).join(''):'<div class="emp"><div class="emp-i">DOC</div><div class="emp-t">Aucune soumission</div></div>';
+  }catch(e){el.innerHTML='<div class="alt adr">'+e.message+'</div>'}
+}
+function pr_cls(){const u=CUD;const cls=u.classes||[];return`<div class="card">
+<div class="c-head"><div class="c-title">Mes classes – ${u.matiere}</div></div>
+${cls.length ? cls.map(c=>`<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--br)">
+  <div class="av avam">${c.substring(0,2)}</div>
+  <div style="flex:1"><div style="font-weight:600">${c}</div><div style="font-size:.78rem;color:var(--tm)">${u.matiere}</div></div>
+  <button class="btn bsm bo" onclick="go('pr_notes','Saisie des notes')">Saisir les notes</button>
+</div>`).join('') : '<div class="emp"><div class="emp-i">🏫</div><div class="emp-t">Aucune classe assignée</div></div>'}
+</div>`}
+
+
+// ══════════════════════════════════════════════════════
+// DONNÉES ACTUALITÉS (partagées)
+// ══════════════════════════════════════════════════════
+const ACTU_CATEGORIES = {
+  concours:  {label:'Concours',      icon:'🏆', color:'#DBEAFE', text:'#1e40af'},
+  bourse:    {label:'Bourses',       icon:'💰', color:'#DCFCE7', text:'#166534'},
+  voyage:    {label:"Études à l'étranger", icon:'✈️', color:'#EDE9FE', text:'#5b21b6'},
+  culturel:  {label:'Événements culturels', icon:'🎭', color:'#FEF3C7', text:'#92400e'},
+  ecole:     {label:'Vie scolaire',  icon:'🏫', color:'#FDEBD0', text:'#78350f'},
+  urgent:    {label:'Urgent',        icon:'🔴', color:'#FFE4E6', text:'#9f1239'},
+};
+
+// ─── PAGE ACTUALITÉS ADMIN ───
+function ad_actu(){return`
+<div class="card">
+  <div class="c-head">
+    <div class="c-title">📢 Gérer les actualités</div>
+    <button class="btn bp bsm" onclick="toggleActuForm()">+ Nouvelle actualité</button>
+  </div>
+
+  <!-- FORMULAIRE -->
+  <div id="actuForm" style="display:none;border-top:1px solid var(--br);padding-top:1rem;margin-top:1rem">
+    <div class="g2">
+      <div class="fg"><label class="fl">Titre *</label><input class="fc" id="actuTitre" placeholder="Titre de l'actualité"></div>
+      <div class="fg"><label class="fl">Catégorie *</label>
+        <select class="fc" id="actuCat">
+          ${Object.entries(ACTU_CATEGORIES).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="fg"><label class="fl">Contenu *</label>
+      <textarea class="fc" id="actuContent" rows="4" placeholder="Rédigez votre actualité ici..."></textarea>
+    </div>
+    <div class="g2">
+      <div class="fg"><label class="fl">Lien (optionnel)</label><input class="fc" id="actuLien" placeholder="https://..."></div>
+      <div class="fg"><label class="fl">Date limite</label><input class="fc" type="date" id="actuDate"></div>
+    </div>
+    <div class="fg"><label class="fl">Destinataires</label>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="destEleve" checked> Élèves</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="destParent" checked> Parents</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="destProf"> Professeurs</label>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn bp" onclick="publierActu()">📢 Publier</button>
+      <button class="btn bs" onclick="toggleActuForm()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- LISTE DES ACTUALITÉS -->
+<div id="actuAdminList"><div class="emp"><div class="spin" style="width:24px;height:24px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div></div></div>
+`}
+
+function toggleActuForm(){
+  const f = document.getElementById('actuForm');
+  f.style.display = f.style.display==='none'?'':'none';
+}
+
+async function publierActu(){
+  const titre   = document.getElementById('actuTitre').value.trim();
+  const cat     = document.getElementById('actuCat').value;
+  const content = document.getElementById('actuContent').value.trim();
+  const lien    = document.getElementById('actuLien').value.trim();
+  const date    = document.getElementById('actuDate').value;
+
+  if(!titre||!content){ showToast('❌ Titre et contenu obligatoires'); return; }
+
+  const dest = [];
+  if(document.getElementById('destEleve').checked)  dest.push('eleve');
+  if(document.getElementById('destParent').checked) dest.push('parent');
+  if(document.getElementById('destProf').checked)   dest.push('prof');
+
+  if(!fbOk()){ showToast('✅ Actualité publiée (mode démo)'); toggleActuForm(); return; }
+
+  try {
+    await firebase.firestore().collection('actualites').add({
+      titre, categorie:cat, content, lien, dateLimite:date,
+      destinataires:dest, auteur:CUD.nom,
+      createdAt: new Date().toISOString(), publie:true
+    });
+    showToast('✅ Actualité publiée avec succès !');
+    toggleActuForm();
+    document.getElementById('actuTitre').value='';
+    document.getElementById('actuContent').value='';
+    loadActuAdmin();
+  } catch(e){ showToast('❌ Erreur : '+e.message); }
+}
+
+async function loadActuAdmin(){
+  const el = document.getElementById('actuAdminList'); if(!el) return;
+  if(!fbOk()){
+    el.innerHTML = renderActuList(getDemoActus(), true);
+    return;
+  }
+  try {
+    const snap = await firebase.firestore().collection('actualites')
+      .orderBy('createdAt','desc').get();
+    const actus = snap.docs.map(d=>({id:d.id,...d.data()}));
+    el.innerHTML = actus.length ? renderActuList(actus, true) :
+      '<div class="emp"><div class="emp-i">📢</div><div class="emp-t">Aucune actualité publiée</div></div>';
+  } catch(e){ el.innerHTML=`<div class="alt adr">${e.message}</div>`; }
+}
+
+async function supprimerActu(id){
+  if(!confirm('Supprimer cette actualité ?')) return;
+  await firebase.firestore().collection('actualites').doc(id).delete();
+  showToast('🗑️ Actualité supprimée');
+  loadActuAdmin();
+}
+
+// ─── PAGE ACTUALITÉS ÉLÈVE / PARENT (lecture) ───
+function el_actu(){ return renderActuPage('eleve'); }
+function pa_actu(){ return renderActuPage('parent'); }
+
+function renderActuPage(role){
+  return`
+  <!-- FILTRES -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem">
+    <button class="btn bsm bp" onclick="filterActu('')" id="fAll">Tout</button>
+    ${Object.entries(ACTU_CATEGORIES).map(([k,v])=>
+      `<button class="btn bsm bo" onclick="filterActu('${k}')" id="f_${k}">${v.icon} ${v.label}</button>`
+    ).join('')}
+  </div>
+  <div id="actuPublicList"><div class="emp">
+    <div class="spin" style="width:24px;height:24px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div>
+  </div></div>`;
+}
+
+let allActus = [];
+async function loadActuPublic(role){
+  const el = document.getElementById('actuPublicList'); if(!el) return;
+  if(!fbOk()){
+    allActus = getDemoActus();
+    el.innerHTML = renderActuList(allActus, false);
+    return;
+  }
+  try {
+    const snap = await firebase.firestore().collection('actualites')
+      .where('publie','==',true)
+      .orderBy('createdAt','desc').get();
+    allActus = snap.docs.map(d=>({id:d.id,...d.data()}))
+      .filter(a=>!a.destinataires||a.destinataires.includes(role));
+    el.innerHTML = allActus.length ? renderActuList(allActus, false) :
+      '<div class="emp"><div class="emp-i">📢</div><div class="emp-t">Aucune actualité pour le moment</div></div>';
+  } catch(e){
+    allActus = getDemoActus();
+    el.innerHTML = renderActuList(allActus, false);
+  }
+}
+
+function filterActu(cat){
+  document.querySelectorAll('[id^="f"]').forEach(b=>b.className='btn bsm bo');
+  document.getElementById(cat?'f_'+cat:'fAll').className='btn bsm bp';
+  const filtered = cat ? allActus.filter(a=>a.categorie===cat) : allActus;
+  const el = document.getElementById('actuPublicList');
+  if(el) el.innerHTML = renderActuList(filtered, CR==='admin');
+}
+
+function renderActuList(actus, isAdmin){
+  if(!actus.length) return '<div class="emp"><div class="emp-i">📢</div><div class="emp-t">Aucune actualité</div></div>';
+  return actus.map(a=>{
+    const cat = ACTU_CATEGORIES[a.categorie]||ACTU_CATEGORIES.ecole;
+    const date = a.createdAt ? new Date(a.createdAt).toLocaleDateString('fr-FR') : '';
+    return `<div class="card" style="border-left:4px solid ${cat.text};margin-bottom:1rem">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="background:${cat.color};color:${cat.text};padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600">
+              ${cat.icon} ${cat.label}
+            </span>
+            <span style="font-size:.75rem;color:var(--tm)">${date}</span>
+            ${a.dateLimite?`<span style="background:var(--dl);color:var(--d);padding:2px 8px;border-radius:10px;font-size:.72rem">⏰ Limite : ${a.dateLimite}</span>`:''}
+          </div>
+          <div style="font-size:1rem;font-weight:700;margin-bottom:6px">${a.titre}</div>
+          <div style="font-size:.875rem;color:var(--tm);line-height:1.6">${a.content}</div>
+          ${a.lien?`<a href="${a.lien}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;margin-top:10px;color:var(--p);font-size:.82rem;font-weight:500">🔗 En savoir plus</a>`:''}
+        </div>
+        ${isAdmin?`<div style="display:flex;gap:6px;flex-shrink:0">
+          <button class="btn bsm bd" onclick="supprimerActu('${a.id}')">🗑️</button>
+        </div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function getDemoActus(){
+  return [
+    {id:'1',titre:"Bourse d'excellence 2026 – Candidatures ouvertes",categorie:'bourse',
+     content:"Le Ministère de l'Éducation ouvre les candidatures pour les bourses d'excellence. Les élèves ayant une moyenne générale supérieure à 14/20 peuvent postuler. Dossier à déposer avant le 30 avril 2026.",
+     dateLimite:'2026-04-30',lien:'https://education.gouv.sn',createdAt:new Date().toISOString(),auteur:'Direction GSO'},
+    {id:'2',titre:"Préinscription Campus France – France & Canada 2026",categorie:'voyage',
+     content:"Les élèves souhaitant poursuivre leurs études en France ou au Canada peuvent se préinscrire via Campus France Sénégal. Notre partenaire Abpenz Solution vous accompagne dans toutes les démarches d'admission et de visa.",
+     dateLimite:'2026-05-15',lien:'https://senegal.campusfrance.org',createdAt:new Date(Date.now()-86400000).toISOString(),auteur:'Direction GSO'},
+    {id:'3',titre:"Concours de Mathématiques inter-établissements",categorie:'concours',
+     content:"GSO organise un concours de Mathématiques ouvert à tous les élèves du Collège et du Lycée. Prix : trophées + bourses partielles. Inscription auprès du secrétariat avant le 20 mai.",
+     dateLimite:'2026-05-20',createdAt:new Date(Date.now()-172800000).toISOString(),auteur:'Direction GSO'},
+    {id:'4',titre:"Journée Culturelle GSO – 15 Juin 2026",categorie:'culturel',
+     content:"Grande journée culturelle avec prestations artistiques, expositions, concours de poésie et de danse. Lieu : Cour principale de GSO. Entrée libre pour les familles. Venez nombreux !",
+     dateLimite:'2026-06-15',createdAt:new Date(Date.now()-259200000).toISOString(),auteur:'Direction GSO'},
+    {id:'5',titre:"Conseil de classe T1 – Convocations parents",categorie:'ecole',
+     content:"Les conseils de classe du 1er trimestre auront lieu du 10 au 14 janvier 2026. Les parents dont les enfants ont une situation particulière seront convoqués individuellement. Consultez l'affichage à l'entrée.",
+     createdAt:new Date(Date.now()-345600000).toISOString(),auteur:'Direction GSO'},
+  ];
+}
+
+
+// ══════════════════════════════════════════════════════
+// NOTIFICATIONS (bulletins, absences → parents)
+// ══════════════════════════════════════════════════════
+
+// ─── PAGE NOTIFICATIONS ADMIN ───
+function ad_notif(){return`
+<div class="card">
+  <div class="c-head"><div class="c-title">✉️ Envoyer une notification</div></div>
+  <div class="alt ai">Les notifications sont envoyées aux parents via l'application. Les parents les verront dans leur espace "Notifications".</div>
+
+  <div class="tabs" style="margin-bottom:1.5rem">
+    <div class="tab on" onclick="switchNotifTab('bulletin',this)">📄 Bulletin</div>
+    <div class="tab" onclick="switchNotifTab('absence',this)">📋 Absence</div>
+    <div class="tab" onclick="switchNotifTab('message',this)">💬 Message</div>
+  </div>
+
+  <!-- TAB BULLETIN -->
+  <div id="ntab_bulletin">
+    <div class="g2">
+      <div class="fg"><label class="fl">Classe</label>
+        <select class="fc" id="notifClasse">${CLASSES.map(c=>`<option>${c}</option>`).join('')}</select>
+      </div>
+      <div class="fg"><label class="fl">Trimestre</label>
+        <select class="fc" id="notifTrim">
+          <option value="T1">1er Trimestre</option>
+          <option value="T2">2ème Trimestre</option>
+          <option value="T3">3ème Trimestre</option>
+        </select>
+      </div>
+    </div>
+    <div class="fg"><label class="fl">Message personnalisé (optionnel)</label>
+      <textarea class="fc" id="notifMsgBul" rows="3" placeholder="Ex: Le bulletin du 1er trimestre est disponible. Merci de consulter les notes de votre enfant."></textarea>
+    </div>
+    <button class="btn bp" onclick="envoyerNotifBulletin()">📤 Notifier tous les parents de la classe</button>
+  </div>
+
+  <!-- TAB ABSENCE -->
+  <div id="ntab_absence" style="display:none">
+    <div class="g2">
+      <div class="fg"><label class="fl">Classe</label>
+        <select class="fc" id="notifAbsClasse">${CLASSES.map(c=>`<option>${c}</option>`).join('')}</select>
+      </div>
+      <div class="fg"><label class="fl">Date</label>
+        <input class="fc" type="date" id="notifAbsDate" value="${new Date().toISOString().split('T')[0]}">
+      </div>
+    </div>
+    <div class="fg"><label class="fl">Message</label>
+      <textarea class="fc" id="notifMsgAbs" rows="3" placeholder="Ex: Votre enfant a été absent(e) aujourd'hui. Merci de fournir un justificatif."></textarea>
+    </div>
+    <button class="btn bp" onclick="envoyerNotifAbsence()">📤 Notifier les parents des absents</button>
+  </div>
+
+  <!-- TAB MESSAGE -->
+  <div id="ntab_message" style="display:none">
+    <div class="g2">
+      <div class="fg"><label class="fl">Destinataires</label>
+        <select class="fc" id="notifDest">
+          <option value="all">Tous les parents</option>
+          <option value="classe">Une classe</option>
+          <option value="eleve">Un élève spécifique</option>
+        </select>
+      </div>
+      <div class="fg"><label class="fl">Objet</label>
+        <input class="fc" id="notifObjet" placeholder="Objet du message">
+      </div>
+    </div>
+    <div class="fg"><label class="fl">Message *</label>
+      <textarea class="fc" id="notifMsg" rows="5" placeholder="Rédigez votre message ici..."></textarea>
+    </div>
+    <div class="fg"><label class="fl">Priorité</label>
+      <select class="fc" id="notifPrio">
+        <option value="normal">Normal</option>
+        <option value="important">Important</option>
+        <option value="urgent">🔴 Urgent</option>
+      </select>
+    </div>
+    <button class="btn bp" onclick="envoyerMessage()">📤 Envoyer le message</button>
+  </div>
+</div>
+
+<div class="card"><div class="c-head"><div class="c-title">Reponses recues</div></div><div id="replyAdminList"><div class="emp"><div class="emp-t">Chargement...</div></div></div></div>
+
+<!-- HISTORIQUE NOTIFICATIONS -->
+<div class="card">
+  <div class="c-head"><div class="c-title">Historique des notifications envoyées</div></div>
+  <div id="notifHistorique">
+    <div class="tli"><div class="tld tdgr"></div><div class="tli-c">
+      <div style="font-size:.875rem;font-weight:500">Bulletin T1 – 3ème B</div>
+      <div style="font-size:.75rem;color:var(--tm)">Envoyé à 38 parents · Il y a 2 jours</div>
+    </div></div>
+    <div class="tli"><div class="tld tdam"></div><div class="tli-c">
+      <div style="font-size:.875rem;font-weight:500">Absence signalée – 6ème A</div>
+      <div style="font-size:.75rem;color:var(--tm)">Envoyé à 3 parents · Hier</div>
+    </div></div>
+    <div class="tli"><div class="tld tdbl"></div><div class="tli-c">
+      <div style="font-size:.875rem;font-weight:500">Message général – Journée culturelle</div>
+      <div style="font-size:.75rem;color:var(--tm)">Envoyé à tous les parents · Il y a 3 jours</div>
+    </div></div>
+  </div>
+</div>`}
+
+function switchNotifTab(tab, el){
+  ['bulletin','absence','message'].forEach(t=>{
+    document.getElementById('ntab_'+t).style.display = t===tab?'':'none';
+  });
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+}
+
+async function envoyerNotifBulletin(){
+  const classe = document.getElementById('notifClasse').value;
+  const trim   = document.getElementById('notifTrim').value;
+  const msg    = document.getElementById('notifMsgBul').value || `Le bulletin du ${trim} est disponible pour votre enfant en ${classe}.`;
+  if(!fbOk()){ showToast('✅ Notification envoyée (mode démo)'); return; }
+  try {
+    await firebase.firestore().collection('notifications').add({
+      type:'bulletin', classe, trim, message:msg,
+      de:'Administration GSO', pour:'parent',
+      createdAt:new Date().toISOString(), lu:false
+    });
+    showToast('✅ Notification bulletin envoyée aux parents de '+classe+' !');
+  } catch(e){ showToast('❌ Erreur : '+e.message); }
+}
+
+async function envoyerNotifAbsence(){
+  const classe = document.getElementById('notifAbsClasse').value;
+  const date   = document.getElementById('notifAbsDate').value;
+  const msg    = document.getElementById('notifMsgAbs').value || `Votre enfant a été absent(e) le ${date}. Merci de fournir un justificatif.`;
+  if(!fbOk()){ showToast('✅ Notification absence envoyée (mode démo)'); return; }
+  try {
+    await firebase.firestore().collection('notifications').add({
+      type:'absence', classe, date, message:msg,
+      de:'Administration GSO', pour:'parent',
+      createdAt:new Date().toISOString(), lu:false
+    });
+    showToast('✅ Notification absence envoyée !');
+  } catch(e){ showToast('❌ Erreur : '+e.message); }
+}
+
+async function envoyerMessage(){
+  const objet = document.getElementById('notifObjet').value.trim();
+  const msg   = document.getElementById('notifMsg').value.trim();
+  const prio  = document.getElementById('notifPrio').value;
+  const dest  = document.getElementById('notifDest')?.value || 'parent';
+  if(!objet||!msg){ showToast('❌ Objet et message obligatoires'); return; }
+  if(!fbOk()){ showToast('✅ Message envoyé (mode démo)'); return; }
+  try {
+    await firebase.firestore().collection('notifications').add({
+      type:'message', objet, message:msg, priorite:prio,
+      de:'Administration GSO', pour:dest,
+      createdAt:new Date().toISOString(), lu:false
+    });
+    showToast('✅ Message envoyé avec succès !');
+    document.getElementById('notifObjet').value='';
+    document.getElementById('notifMsg').value='';
+  } catch(e){ showToast('❌ Erreur : '+e.message); }
+}
+
+// ─── PAGE NOTIFICATIONS PARENT ───
+function pa_notif(){return renderMessagePage('parent')}
+function el_msg(){return renderMessagePage('eleve')}
+function pr_msg(){return renderMessagePage('prof')}
+
+function renderMessagePage(role){return`
+<div id="roleMessageList" data-role="${role}">
+  <div class="emp"><div class="spin" style="width:24px;height:24px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div></div>
+</div>`}
+
+async function loadNotifParent(){return loadRoleMessages('parent')}
+async function loadRoleMessages(role){
+  const el = document.getElementById('roleMessageList'); if(!el) return;
+  if(!fbOk()){
+    el.innerHTML = renderNotifList([
+      {id:'demo1',type:'message',objet:'Message demo',message:'Vous pouvez maintenant repondre aux messages.',de:'Administration GSO',createdAt:new Date().toISOString(),lu:false}
+    ]);
+    return;
+  }
+  try {
+    const snap = await firebase.firestore().collection('notifications').get();
+    const notifs = snap.docs
+      .map(d=>({id:d.id,...d.data()}))
+      .filter(n=>n.pour===role || n.pour==='all' || (!n.pour && role==='parent'))
+      .sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    el.innerHTML = notifs.length ? renderNotifList(notifs) :
+      '<div class="emp"><div class="emp-i">MSG</div><div class="emp-t">Aucun message</div></div>';
+  } catch(e){
+    console.error('Messages:', e);
+    el.innerHTML = '<div class="alt aw">Messages momentanement indisponibles.</div>';
+  }
+}
+
+function renderNotifList(notifs){
+  const labels = {bulletin:'Bulletin disponible',absence:'Absence signalee',message:'Message'};
+  return notifs.map((n,idx)=>{
+    const nid = n.id || ('msg_'+idx);
+    const label = labels[n.type]||'Message';
+    const date  = n.createdAt ? new Date(n.createdAt).toLocaleDateString('fr-FR') : '';
+    return `<div class="card" style="border-left:4px solid ${n.lu?'var(--br)':'var(--p)'};${!n.lu?'background:var(--pp)':''};margin-bottom:.8rem">
+      <div style="display:flex;align-items:flex-start;gap:12px">
+        <div style="width:40px;height:40px;border-radius:50%;background:var(--sl);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex-shrink:0">MSG</div>
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <span style="font-weight:600;font-size:.875rem">${cleanText(n.objet||label)}</span>
+            ${!n.lu?'<span style="background:var(--p);color:#fff;font-size:.65rem;padding:2px 6px;border-radius:10px;font-weight:600">NOUVEAU</span>':''}
+          </div>
+          <div style="font-size:.875rem;color:var(--tm);line-height:1.6">${cleanText(n.message||'')}</div>
+          <div style="font-size:.72rem;color:var(--tl);margin-top:6px">De : ${cleanText(n.de||'Administration GSO')} - ${date}</div>
+          <div style="margin-top:12px">
+            <textarea class="fc" id="rep_${nid}" rows="2" placeholder="Votre reponse..."></textarea>
+            <button class="btn bp bsm" style="margin-top:8px" onclick="sendMessageReply('${nid}','${String(n.objet||label).replace(/'/g,' ')}')">Repondre</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function sendMessageReply(notificationId,objet){
+  const ta=document.getElementById('rep_'+notificationId);
+  const message=ta?.value.trim();
+  if(!message){showToast('Reponse vide');return}
+  const data={
+    notificationId, objet, message,
+    fromRole:CR||'', fromId:CU?.uid||'', fromName:CUD?.nom||'',
+    createdAt:new Date().toISOString()
+  };
+  if(!fbOk()){showToast('Reponse envoyee en mode demo'); ta.value=''; return}
+  try{
+    await firebase.firestore().collection('message_replies').add(data);
+    ta.value='';
+    showToast('Reponse envoyee');
+  }catch(e){showToast('Erreur : '+e.message)}
+}
+
+async function loadRepliesAdmin(){
+  const el=document.getElementById('replyAdminList'); if(!el)return;
+  if(!fbOk()){el.innerHTML='<div class="alt aw">Mode demo - connectez Firebase.</div>';return}
+  try{
+    const snap=await firebase.firestore().collection('message_replies').get();
+    const reps=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    el.innerHTML=reps.length?reps.map(r=>`<div class="tli"><div class="tld tdbl"></div><div><div style="font-weight:600">${cleanText(r.fromName||'-')} <span style="font-size:.75rem;color:var(--tm)">(${cleanText(r.fromRole||'-')})</span></div><div style="font-size:.82rem;color:var(--tm)">${cleanText(r.objet||'Message')} - ${r.createdAt?new Date(r.createdAt).toLocaleDateString('fr-FR'):''}</div><div style="margin-top:4px">${cleanText(r.message||'')}</div></div></div>`).join(''):'<div class="emp"><div class="emp-i">MSG</div><div class="emp-t">Aucune reponse</div></div>';
+  }catch(e){el.innerHTML='<div class="alt adr">'+e.message+'</div>'}
+}
+function render(page,el){
+  const map={el_dash,el_ins,el_notes,el_bul,el_actu,el_msg,el_prof,pa_dash,pa_enf,pa_actu,pa_notif,pa_ins,pr_dash,pr_notes,pr_msg,pr_docs,pr_cls,ad_dash,ad_ins,ad_elv,ad_prf,ad_res,ad_cls,ad_pay,ad_actu,ad_notif,ad_docs,ad_etab};
+  el.innerHTML=map[page]?map[page]():`<div class="emp"><div class="emp-i">🚧</div><div class="emp-t">Page en construction</div></div>`;
+  // async loaders
+  setTimeout(()=>{
+    if(page==='ad_dash')adLoadDash();
+    if(page==='ad_ins')adLoadIns();
+    if(page==='ad_elv')adLoadElv();
+    if(page==='ad_prf')adLoadPrf();
+    if(page==='ad_cls')adLoadCls();
+    if(page==='ad_res')adLoadRes();
+    if(page==='ad_pay')adLoadPay();
+    if(page==='ad_actu')setTimeout(loadActuAdmin,200);
+    if(page==='el_actu')setTimeout(()=>loadActuPublic('eleve'),200);
+    if(page==='pa_actu')setTimeout(()=>loadActuPublic('parent'),200);
+    if(page==='pa_notif')setTimeout(loadNotifParent,200);
+    if(page==='el_msg')setTimeout(()=>loadRoleMessages('eleve'),200);
+    if(page==='pr_msg')setTimeout(()=>loadRoleMessages('prof'),200);
+    if(page==='pr_docs')setTimeout(loadProfDocs,200);
+    if(page==='ad_docs')setTimeout(adLoadDocs,200);
+    if(page==='ad_notif')setTimeout(loadRepliesAdmin,200);
+    if(page==='pa_dash')setTimeout(loadParentChildren,200);
+    if(page==='pr_notes'){}
+  },200);
+}
+
+// ══════════════════════════════════════════════════════
+// PAGES – ÉLÈVE
+// ══════════════════════════════════════════════════════
+function el_dash(){const u=CUD;return`${fbNotice()}
+<div class="sg" style="grid-template-columns:repeat(3,1fr)">
+  <div class="sc"><div class="si" style="background:var(--pp)">📊</div><div class="sl">Moyenne générale</div><div class="sv" style="color:var(--s)">–</div><div class="ss">Notes à venir</div></div>
+  <div class="sc"><div class="si" style="background:#FEF3C7">🏫</div><div class="sl">Classe</div><div class="sv" style="font-size:1rem">${u.classe||'–'}</div><div class="ss">2025/2026</div></div>
+  <div class="sc"><div class="si" style="background:#DCFCE7">✅</div><div class="sl">Statut dossier</div><div class="sv" style="font-size:.85rem;color:${u.statut==='validé'?'var(--s)':'var(--w)'}">${u.statut==='validé'?'Validé':'En attente'}</div><div class="ss">${u.statut==='validé'?'Inscription confirmée':'Traitement en cours'}</div></div>
+</div>
+<div class="g2">
+  <div class="card"><div class="c-head"><div class="c-title">Mes notes</div><button class="btn bo bsm" onclick="go('el_notes','Mes notes')">Voir tout</button></div>
+    <div class="emp"><div class="emp-i">📊</div><div class="emp-t">Notes à venir</div><p style="font-size:.85rem">Vos notes apparaîtront dès qu'elles seront saisies par vos professeurs.</p></div>
+  </div>
+  <div class="card"><div class="c-head"><div class="c-title">Mon profil</div></div>
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+      <div class="av av-lg avbl">${getIni(u.nom)}</div>
+      <div><div style="font-size:1rem;font-weight:700">${u.nom}</div><div style="color:var(--tm);font-size:.85rem">${u.email||''}</div>
+      <span class="bdg ${u.statut==='validé'?'bgr':'bam'}" style="margin-top:4px">${u.statut==='validé'?'Inscrit(e)':'En attente de validation'}</span></div>
+    </div>
+    <div class="div"></div>
+    <div style="font-size:.875rem;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--tm)">Classe</span><strong>${u.classe||'–'}</strong></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--tm)">Naissance</span><span>${u.dob||'–'}</span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--tm)">Sexe</span><span>${u.sexe==='F'?'Féminin':'Masculin'}</span></div>
+    </div>
+  </div>
+</div>`}
+
+function el_ins(){const u=CUD;
+  if(u.statut==='validé')return`<div class="alt as">✅ Votre inscription est validée pour l'année 2025/2026.</div>
+  <div class="card"><div class="c-head"><div class="c-title">Récapitulatif de votre dossier</div></div>
+  <div class="g2">
+    <div><div style="color:var(--tm);font-size:.82rem">Nom complet</div><div style="font-weight:600">${u.nom}</div></div>
+    <div><div style="color:var(--tm);font-size:.82rem">Classe</div><div style="font-weight:600">${u.classe||'–'}</div></div>
+    <div><div style="color:var(--tm);font-size:.82rem">Date de naissance</div><div>${u.dob||'–'}</div></div>
+    <div><div style="color:var(--tm);font-size:.82rem">Sexe</div><div>${u.sexe==='F'?'Féminin':'Masculin'}</div></div>
+  </div></div>`;
+  return`<div class="alt aw">⏳ Votre dossier est en cours de traitement par l'administration. Vous serez notifié(e) dès validation.</div>
+  <div class="card"><div class="c-head"><div class="c-title">Votre demande d'inscription</div></div>
+  <div class="g2">
+    <div class="fg"><label class="fl">Nom complet</label><input class="fc" value="${u.nom}" disabled></div>
+    <div class="fg"><label class="fl">Email</label><input class="fc" value="${u.email||''}" disabled></div>
+    <div class="fg"><label class="fl">Date de naissance</label><input class="fc" type="date" value="${u.dob||''}" disabled></div>
+    <div class="fg"><label class="fl">Classe demandée</label><input class="fc" value="${u.classe||''}" disabled></div>
+  </div>
+  <div class="fg"><label class="fl">Documents complémentaires</label>
+    <div class="upz"><div style="font-size:2rem;margin-bottom:8px">📎</div>
+    <div>Glissez vos fichiers ou <span style="color:var(--p);font-weight:500;cursor:pointer">parcourir</span></div>
+    <div style="font-size:.75rem;margin-top:4px;color:var(--tl)">Bulletin précédent · Extrait de naissance · Photo d'identité</div></div>
+  </div>
+  <button class="btn bp" onclick="showToast('Documents envoyés !')">📤 Envoyer des documents</button>
+  </div>`}
+
+function el_notes(){return`${mkTabs('en',[{id:'T1',label:'1er Trimestre'},{id:'T2',label:'2ème Trimestre'},{id:'T3',label:'3ème Trimestre'}],'T1')}
+${['T1','T2','T3'].map((t,i)=>`<div data-tg="en" data-tab="${t}" style="display:${i===0?'block':'none'}">
+  <div class="card"><div class="c-title" style="margin-bottom:1rem">Notes – ${t==='T1'?'1er':t==='T2'?'2ème':'3ème'} trimestre</div>
+  <div class="emp"><div class="emp-i">📊</div><div class="emp-t">Aucune note disponible</div><p style="font-size:.85rem">Vos notes apparaîtront dès qu'elles seront saisies par vos professeurs.</p></div>
+  </div></div>`).join('')}`}
+
+function el_bul(){return`${mkTabs('eb',[{id:'T1',label:'1er Trimestre'},{id:'T2',label:'2ème Trimestre'},{id:'T3',label:'3ème Trimestre'}],'T1')}
+<div data-tg="eb" data-tab="T1">
+  <div class="alt ai">ℹ️ Le bulletin sera disponible ici dès sa publication par l'administration.</div>
+  <div class="bul"><div class="bul-h"><div><div class="bul-sc">GSO – Collège &amp; Lycée Privé</div><div style="font-size:.8rem;opacity:.8">Bulletin 1er Trimestre · 2025/2026</div></div></div>
+  <div style="padding:3rem;text-align:center;color:var(--tm)"><div style="font-size:2rem;margin-bottom:8px">📄</div><div style="font-weight:600">Bulletin non encore disponible</div></div></div>
+  <button class="btn bp" onclick="window.print()">🖨️ Imprimer</button>
+</div>
+<div data-tg="eb" data-tab="T2" style="display:none"><div class="emp"><div class="emp-i">📄</div><div class="emp-t">Pas encore disponible</div></div></div>
+<div data-tg="eb" data-tab="T3" style="display:none"><div class="emp"><div class="emp-i">📄</div><div class="emp-t">Pas encore disponible</div></div></div>`}
+
+function el_prof(){const u=CUD;return`<div class="g2">
+  <div class="card"><div class="c-head"><div class="c-title">Informations personnelles</div></div>
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:1.5rem">
+      <div class="av av-lg avbl">${getIni(u.nom)}</div>
+      <div><div style="font-size:1rem;font-weight:700">${u.nom}</div><div style="color:var(--tm)">${u.classe||''}</div></div>
+    </div>
+    <div class="fg"><label class="fl">Nom complet</label><input class="fc" id="pNom" value="${u.nom}"></div>
+    <div class="fg"><label class="fl">Email</label><input class="fc" value="${u.email||''}" disabled></div>
+    <div class="fg"><label class="fl">Téléphone</label><input class="fc" id="pTel" value="${u.tel||''}"></div>
+    <button class="btn bp" onclick="saveProfil()">💾 Sauvegarder</button>
+  </div>
+  <div class="card"><div class="c-head"><div class="c-title">Changer le mot de passe</div></div>
+    <div class="fg"><label class="fl">Nouveau mot de passe</label><input class="fc" type="password" id="np" placeholder="Minimum 6 caractères"></div>
+    <div class="fg"><label class="fl">Confirmer</label><input class="fc" type="password" id="cp" placeholder="••••••••"></div>
+    <button class="btn bp" onclick="changePwd()">🔒 Mettre à jour</button>
+  </div>
+</div>`}
+
+async function saveProfil(){
+  if(!fbOk()){showToast('Mode démo – non sauvegardé');return}
+  const nom=document.getElementById('pNom').value;const tel=document.getElementById('pTel').value;
+  await fbSet('users',CU.uid,{nom,tel});CUD.nom=nom;CUD.tel=tel;showToast('✅ Profil mis à jour !')
+}
+async function changePwd(){
+  const np=document.getElementById('np').value;const cp=document.getElementById('cp').value;
+  if(np!==cp){showToast('❌ Mots de passe différents');return}if(np.length<6){showToast('❌ Minimum 6 caractères');return}
+  try{await CU.updatePassword(np);showToast('✅ Mot de passe mis à jour !')}catch{showToast('❌ Reconnectez-vous d\'abord')}
+}
+
+// ══════════════════════════════════════════════════════
+// PAGES – PARENT
+// ══════════════════════════════════════════════════════
+function pa_dash(){return`${fbNotice()}
+<div class="sg" style="grid-template-columns:repeat(3,1fr)">
+  <div class="sc"><div class="si" style="background:#DCFCE7">EN</div><div class="sl">Enfants inscrits</div><div class="sv" id="paStValid">-</div></div>
+  <div class="sc"><div class="si" style="background:var(--pp)">BU</div><div class="sl">Bulletins disponibles</div><div class="sv">0</div></div>
+  <div class="sc"><div class="si" style="background:#FEF3C7">DE</div><div class="sl">Demandes en cours</div><div class="sv" id="paStPending">-</div></div>
+</div>
+<div class="card"><div class="c-head"><div class="c-title">Mes enfants inscrits</div><button class="btn bsm bo" onclick="go('pa_ins','Inscrire un enfant')">+ Inscrire un enfant</button></div>
+<div id="paChildrenBox"><div class="emp"><div class="spin" style="width:22px;height:22px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div></div></div>
+</div>`}
+
+async function loadParentChildren(){
+  const box = document.getElementById('paChildrenBox'); if(!box) return;
+  const pendingEl = document.getElementById('paStPending');
+  const validEl = document.getElementById('paStValid');
+  if(!fbOk()){
+    const items = CUD.enfants || [];
+    const pending = items.filter(i=>isPendingStatus(i.statut)).length;
+    const valid = items.filter(i=>isValidStatus(i.statut)).length;
+    if(pendingEl) pendingEl.textContent = pending;
+    if(validEl) validEl.textContent = valid;
+    box.innerHTML = items.length ? renderParentChildren(items) : '<div class="emp"><div class="emp-i">EN</div><div class="emp-t">Aucun enfant lie</div><p style="font-size:.85rem">Utilisez "Inscrire un enfant" pour soumettre une demande d&rsquo;inscription.</p></div>';
+    return;
+  }
+  try{
+    const snap = await firebase.firestore().collection('inscriptions').where('parentId','==',CU.uid).get();
+    const items = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    const pending = items.filter(i=>isPendingStatus(i.statut)).length;
+    const valid = items.filter(i=>isValidStatus(i.statut)).length;
+    if(pendingEl) pendingEl.textContent = pending;
+    if(validEl) validEl.textContent = valid;
+    box.innerHTML = items.length ? renderParentChildren(items) : '<div class="emp"><div class="emp-i">EN</div><div class="emp-t">Aucun enfant lie</div><p style="font-size:.85rem">Utilisez "Inscrire un enfant" pour soumettre une demande d&rsquo;inscription.</p></div>';
+  }catch(e){
+    console.error('Chargement enfants parent:', e);
+    box.innerHTML = '<div class="alt adr">Impossible de charger vos demandes : '+e.message+'</div>';
+  }
+}
+
+function renderParentChildren(items){
+  return items.map(i=>{
+    const isValid = isValidStatus(i.statut);
+    const isRefused = isRefusedStatus(i.statut);
+    const badge = isValid ? '<span class="bdg bgr">Valide</span>' : isRefused ? '<span class="bdg brd">Refuse</span>' : '<span class="bdg bam">En attente</span>';
+    return `<div class="tli">
+      <div class="av avgr">${getIni(cleanText(i.nom||'?'))}</div>
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong>${cleanText(i.nom||'-')}</strong>${badge}</div>
+        <div style="font-size:.78rem;color:var(--tm)">${cleanText(i.classe||'-')} - ${i.date||''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function pa_enf(){return`<div class="card"><div class="c-head"><div class="c-title">Suivi de mes enfants</div></div>
+<div class="emp"><div class="emp-i">👶</div><div class="emp-t">Aucun enfant trouvé</div><p style="font-size:.85rem">Inscrivez votre premier enfant via l'onglet dédié.</p></div>
+</div>`}
+
+const FRAIS_GSO = {
+  '6ème A':75000,'6ème B':75000,'5ème A':80000,'5ème B':80000,
+  '4ème A':85000,'4ème B':85000,'3ème A':90000,'3ème B':90000,
+  '2nde A':95000,'2nde B':95000,'1ère S':100000,'1ère L':100000,
+  'Tle S':105000,'Tle L':105000
+};
+let selectedPay = '';
+
+function updateFrais(){
+  const cl = document.getElementById('piCl')?.value;
+  if(!cl) return;
+  const f = FRAIS_GSO[cl] || 75000;
+  const el = document.getElementById('fraisDisplay');
+  if(el) el.textContent = f.toLocaleString('fr-FR') + ' FCFA';
+}
+
+function selectPay(method){
+  selectedPay = method;
+  document.querySelectorAll('.pay-opt').forEach(el=>{
+    el.style.borderColor = 'var(--br)';
+    el.style.background = '';
+  });
+  const sel = document.getElementById('pay_'+method);
+  if(sel){ sel.style.borderColor='var(--pl)'; sel.style.background='var(--pp)'; }
+  document.querySelectorAll('.payInfo').forEach(el=>el.style.display='none');
+  const det = document.getElementById('payDetails');
+  if(det) det.style.display = '';
+  const info = document.getElementById('pay'+method.charAt(0).toUpperCase()+method.slice(1)+'Info');
+  if(info) info.style.display = '';
+}
+
+function pa_ins(){
+  const options = CLASSES.map(c=>`<option>${c}</option>`).join('');
+  return`${fbNotice()}
+  <div class="g2">
+    <div class="card">
+      <div class="c-head"><div class="c-title">Inscrire un enfant</div></div>
+      <div class="g2">
+        <div class="fg"><label class="fl">Nom complet de l'enfant *</label><input class="fc" id="piNom" placeholder="PrÃ©nom Nom"></div>
+        <div class="fg"><label class="fl">Date de naissance</label><input class="fc" type="date" id="piDob"></div>
+        <div class="fg"><label class="fl">Sexe</label><select class="fc" id="piSexe"><option value="F">FÃ©minin</option><option value="M">Masculin</option></select></div>
+        <div class="fg"><label class="fl">Classe demandÃ©e</label><select class="fc" id="piCl" onchange="updateFrais()">${options}</select></div>
+      </div>
+      <div class="fg"><label class="fl">TÃ©lÃ©phone parent</label><input class="fc" id="piTel" value="${CUD.tel||''}" placeholder="+221 77 000 00 00"></div>
+      <div class="fg"><label class="fl">Commentaire</label><textarea class="fc" id="piMsg" rows="3" placeholder="Informations utiles pour l'administration"></textarea></div>
+      <div class="alt ai">Frais estimÃ©s : <strong id="fraisDisplay">${(FRAIS_GSO[CLASSES[0]]||75000).toLocaleString('fr-FR')} FCFA</strong></div>
+      <button class="btn bp" onclick="submitParentInscription()">Soumettre la demande</button>
+    </div>
+    <div class="card">
+      <div class="c-head"><div class="c-title">Paiement</div></div>
+      <div style="display:grid;gap:10px">
+        <div class="pay-opt" id="pay_especes" onclick="selectPay('especes')" style="border:1px solid var(--br);border-radius:var(--rs);padding:12px;cursor:pointer">ðŸ’µ EspÃ¨ces Ã  l'administration</div>
+        <div class="pay-opt" id="pay_mobile" onclick="selectPay('mobile')" style="border:1px solid var(--br);border-radius:var(--rs);padding:12px;cursor:pointer">ðŸ“± Paiement mobile</div>
+        <div class="pay-opt" id="pay_virement" onclick="selectPay('virement')" style="border:1px solid var(--br);border-radius:var(--rs);padding:12px;cursor:pointer">ðŸ¦ Virement bancaire</div>
+      </div>
+      <div id="payDetails" style="display:none;margin-top:1rem">
+        <div class="alt aw payInfo" id="payEspecesInfo" style="display:none">PrÃ©sentez-vous Ã  l'administration avec le nom de l'enfant aprÃ¨s validation.</div>
+        <div class="alt aw payInfo" id="payMobileInfo" style="display:none">Un numÃ©ro de paiement mobile sera communiquÃ© par l'administration.</div>
+        <div class="alt aw payInfo" id="payVirementInfo" style="display:none">Les coordonnÃ©es bancaires seront fournies aprÃ¨s validation du dossier.</div>
+      </div>
+    </div>
+  </div>`}
+
+async function submitParentInscription(){
+  const nom = document.getElementById('piNom')?.value.trim();
+  const classe = document.getElementById('piCl')?.value;
+  const dob = document.getElementById('piDob')?.value;
+  const sexe = document.getElementById('piSexe')?.value;
+  const tel = document.getElementById('piTel')?.value.trim();
+  const commentaire = document.getElementById('piMsg')?.value.trim();
+  if(!nom){showToast("âŒ Nom de l'enfant obligatoire");return}
+  const data = {
+    parentId: CU?.uid || '',
+    parentNom: CUD?.nom || '',
+    parentEmail: CUD?.email || '',
+    nom, classe, dob, sexe, tel, commentaire,
+    montant: FRAIS_GSO[classe] || 75000,
+    modePaiement: selectedPay || 'non prÃ©cisÃ©',
+    paiementStatut: 'en_attente',
+    statut: 'en_attente',
+    date: new Date().toISOString().split('T')[0],
+    createdAt: new Date().toISOString()
+  };
+  if(!fbOk()){
+    showToast("âœ… Demande enregistrÃ©e en mode dÃ©mo");
+    CUD.enfants = [...(CUD.enfants||[]), data];
+    go('pa_dash','Tableau de bord');
+    return;
+  }
+  try{
+    await firebase.firestore().collection('inscriptions').add(data);
+    showToast("âœ… Demande d'inscription envoyÃ©e");
+    go('pa_dash','Tableau de bord');
+  }catch(e){
+    showToast('âŒ Erreur : '+e.message);
+  }
+}
+
+async function loadNT(){
+  const cl  = document.getElementById('seCl').value;
+  const tr  = document.getElementById('seTr').value;
+  const mat = CUD.matiere;
+  document.getElementById('ntTitle').textContent = `Notes – ${cl} · ${mat} · ${tr}`;
+  const wrap = document.getElementById('ntWrap');
+  wrap.innerHTML = '<div class="emp"><div class="spin" style="width:22px;height:22px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div></div>';
+
+  let eleves = [];
+  if(fbOk()){
+    try{ eleves = await firebase.firestore().collection('users').where('classe','==',cl).where('role','==','eleve').get()
+          .then(s => s.docs.map(d=>({id:d.id,...d.data()}))); }catch(e){ console.error(e); }
+  } else {
+    eleves = [{nom:'Fatou Diallo (démo)',id:'d1'},{nom:'Omar Sarr (démo)',id:'d2'},{nom:'Aminata Ndiaye (démo)',id:'d3'}];
+  }
+
+  if(!eleves.length){
+    wrap.innerHTML='<div class="emp"><div class="emp-i">👥</div><div class="emp-t">Aucun élève dans cette classe</div><p style="font-size:.85rem">Les élèves apparaissent ici après leur inscription et validation.</p></div>';
+    return;
+  }
+
+  // Trier par nom
+  eleves.sort((a,b) => a.nom.localeCompare(b.nom));
+
+  let html = `<table>
+    <thead><tr>
+      <th style="min-width:160px">Élève</th>
+      <th style="text-align:center">D1 /20</th>
+      <th style="text-align:center">D2 /20</th>
+      <th style="text-align:center">Comp /20</th>
+      <th style="text-align:center">Moyenne</th>
+      <th>Appréciation</th>
+    </tr></thead><tbody>`;
+
+  for(const e of eleves){
+    let d1='', d2='', comp='';
+    if(fbOk()){
+      try{
+        const nd = await firebase.firestore().collection('notes').doc(`${e.id}_${cl}_${mat}_${tr}`).get();
+        if(nd.exists){ const data=nd.data(); d1=data.d1||''; d2=data.d2||''; comp=data.comp||''; }
+      }catch{}
+    }
+    const uid = e.id || e.uid;
+    html += `<tr id="row_${uid}">
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="av avbl" style="width:30px;height:30px;font-size:11px">${getIni(e.nom)}</div>
+          <div>
+            <div style="font-weight:600;font-size:.85rem">${e.nom}</div>
+          </div>
+        </div>
+      </td>
+      <td style="text-align:center">
+        <input type="number" min="0" max="20" step="0.5" value="${d1}"
+          class="fc" style="width:65px;text-align:center"
+          data-uid="${uid}" data-field="d1"
+          oninput="calcMoy('${uid}')">
+      </td>
+      <td style="text-align:center">
+        <input type="number" min="0" max="20" step="0.5" value="${d2}"
+          class="fc" style="width:65px;text-align:center"
+          data-uid="${uid}" data-field="d2"
+          oninput="calcMoy('${uid}')">
+      </td>
+      <td style="text-align:center">
+        <input type="number" min="0" max="20" step="0.5" value="${comp}"
+          class="fc" style="width:65px;text-align:center"
+          data-uid="${uid}" data-field="comp"
+          oninput="calcMoy('${uid}')">
+      </td>
+      <td style="text-align:center">
+        <span class="nc" id="moy_${uid}" style="min-width:50px">
+          ${calcMoyVal(d1,d2,comp)}
+        </span>
+      </td>
+      <td style="font-size:.82rem;color:var(--tm)" id="app_${uid}">
+        ${d1||d2||comp ? nApp(parseFloat(calcMoyVal(d1,d2,comp))||0) : '–'}
+      </td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function calcMoyVal(d1,d2,comp){
+  const n1=parseFloat(d1), n2=parseFloat(d2), nc=parseFloat(comp);
+  const hasD = !isNaN(n1)||!isNaN(n2), hasC = !isNaN(nc);
+  if(!hasD && !hasC) return '–';
+  // Formule : moyenne = (D1+D2)/4 + Comp/2
+  let moy = 0;
+  if(hasD && hasC){
+    const d1v = isNaN(n1)?0:n1, d2v = isNaN(n2)?0:n2;
+    moy = (d1v+d2v)/4 + nc/2;
+  } else if(hasD){
+    const d1v = isNaN(n1)?0:n1, d2v = isNaN(n2)?0:n2;
+    moy = (d1v+d2v)/2;
+  } else {
+    moy = nc;
+  }
+  return moy.toFixed(2);
+}
+
+function calcMoy(uid){
+  const d1   = document.querySelector(`input[data-uid="${uid}"][data-field="d1"]`)?.value;
+  const d2   = document.querySelector(`input[data-uid="${uid}"][data-field="d2"]`)?.value;
+  const comp = document.querySelector(`input[data-uid="${uid}"][data-field="comp"]`)?.value;
+  const moy  = calcMoyVal(d1,d2,comp);
+  const el   = document.getElementById(`moy_${uid}`);
+  const appEl= document.getElementById(`app_${uid}`);
+  if(el){
+    el.textContent = moy;
+    el.className = `nc ${moy!=='–'?nCls(parseFloat(moy)):''}`;
+  }
+  if(appEl) appEl.textContent = moy!=='–' ? nApp(parseFloat(moy)) : '–';
+}
+
+async function loadAbsences(){
+  const cl   = document.getElementById('absCl').value;
+  const date = document.getElementById('absDate').value;
+  const wrap = document.getElementById('absWrap');
+  wrap.innerHTML = '<div class="emp"><div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto"></div></div>';
+
+  let eleves = [];
+  if(fbOk()){
+    try{ eleves = await firebase.firestore().collection('users')
+      .where('classe','==',cl).where('role','==','eleve').get()
+      .then(s=>s.docs.map(d=>({id:d.id,...d.data()}))); }catch(e){ console.error(e); }
+  } else {
+    eleves = [{nom:'Fatou Diallo (démo)',id:'d1'},{nom:'Omar Sarr (démo)',id:'d2'}];
+  }
+
+  eleves.sort((a,b)=>a.nom.localeCompare(b.nom));
+
+  // Charger absences existantes
+  let existingAbs = {};
+  if(fbOk()){
+    try{
+      const absSnap = await firebase.firestore().collection('absences')
+        .where('classe','==',cl).where('date','==',date).get();
+      absSnap.docs.forEach(d=>{ existingAbs[d.data().eleveId] = d.data(); });
+    }catch{}
+  }
+
+  if(!eleves.length){
+    wrap.innerHTML='<div class="emp"><div class="emp-i">👥</div><div class="emp-t">Aucun élève dans cette classe</div></div>';
+    return;
+  }
+
+  let html = `<div style="margin-bottom:.8rem;font-size:.82rem;color:var(--tm)">
+    <strong>${cl}</strong> · ${date} · ${eleves.length} élève(s)
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px" id="absList">`;
+
+  eleves.forEach(e=>{
+    const abs = existingAbs[e.id||e.uid];
+    const isAbs = abs?.absent === true;
+    const justif = abs?.justification || '';
+    html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:${isAbs?'var(--dl)':'var(--bg)'};border-radius:var(--rs);border:1px solid ${isAbs?'var(--d)':'var(--br)'}">
+      <div class="av avbl" style="width:30px;height:30px;font-size:11px">${getIni(e.nom)}</div>
+      <div style="flex:1;font-weight:500;font-size:.875rem">${e.nom}</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.82rem;cursor:pointer">
+        <input type="checkbox" id="abs_${e.id}" ${isAbs?'checked':''} onchange="toggleAbs('${e.id}','${e.nom}','${cl}','${date}',this)">
+        Absent(e)
+      </label>
+      <input class="fc" style="width:140px;font-size:.78rem" placeholder="Justification..." 
+        id="just_${e.id}" value="${justif}">
+    </div>`;
+  });
+
+  html += `</div><div style="margin-top:1rem">
+    <button class="btn bp" onclick="saveAllAbsences('${cl}','${date}')">💾 Enregistrer les absences</button>
+  </div>`;
+  wrap.innerHTML = html;
+}
+
+async function toggleAbs(uid, nom, cl, date, checkbox){
+  const row = checkbox.closest('div[style]');
+  if(checkbox.checked){
+    row.style.background = 'var(--dl)';
+    row.style.borderColor = 'var(--d)';
+  } else {
+    row.style.background = 'var(--bg)';
+    row.style.borderColor = 'var(--br)';
+  }
+}
+
+async function saveAllAbsences(cl, date){
+  if(!fbOk()){ showToast('✅ Absences enregistrées (mode démo)'); return; }
+  const checkboxes = document.querySelectorAll('#absWrap input[type="checkbox"]');
+  let saved = 0;
+  for(const cb of checkboxes){
+    const uid  = cb.id.replace('abs_','');
+    const just = document.getElementById(`just_${uid}`)?.value || '';
+    await firebase.firestore().collection('absences').doc(`${uid}_${cl}_${date}`).set({
+      eleveId:uid, classe:cl, date, absent:cb.checked,
+      justification:just, profId:CU.uid, updatedAt:new Date().toISOString()
+    });
+    saved++;
+  }
+  showToast(`✅ Absences enregistrées pour ${saved} élève(s) !`);
+}
+
+async function saveNotes(){
+  const cl  = document.getElementById('seCl').value;
+  const tr  = document.getElementById('seTr').value;
+  const mat = CUD.matiere;
+  if(!fbOk()){ showToast('✅ Notes enregistrées (mode démo)'); return; }
+  const rows = document.querySelectorAll('#ntWrap tbody tr[id^="row_"]');
+  if(!rows.length){ showToast('❌ Aucun élève à enregistrer'); return; }
+  let saved = 0;
+  for(const row of rows){
+    const uid  = row.id.replace('row_','');
+    const d1   = parseFloat(row.querySelector('input[data-field="d1"]')?.value);
+    const d2   = parseFloat(row.querySelector('input[data-field="d2"]')?.value);
+    const comp = parseFloat(row.querySelector('input[data-field="comp"]')?.value);
+    const moy  = parseFloat(calcMoyVal(isNaN(d1)?'':d1, isNaN(d2)?'':d2, isNaN(comp)?'':comp));
+    if(isNaN(d1)&&isNaN(d2)&&isNaN(comp)) continue;
+    await firebase.firestore().collection('notes').doc(`${uid}_${cl}_${mat}_${tr}`).set({
+      eleveId:uid, classe:cl, matiere:mat, trim:tr,
+      d1:isNaN(d1)?null:d1, d2:isNaN(d2)?null:d2, comp:isNaN(comp)?null:comp,
+      note:isNaN(moy)?null:moy, profId:CU.uid, updatedAt:new Date().toISOString()
+    },{merge:true});
+    saved++;
+  }
+  showToast(`✅ ${saved} élève(s) enregistré(s) avec succès !`);
+}
+
+async function updateInsBadge(){
+  if(!fbOk()) return;
+  try {
+    const snap = await firebase.firestore().collection('inscriptions')
+      .where('statut','==','en_attente').get();
+    const count = snap.size;
+    const navEl = document.getElementById('nv_ad_ins');
+    if(!navEl) return;
+    // Supprimer ancien badge
+    const oldBdg = navEl.querySelector('.n-bdg');
+    if(oldBdg) oldBdg.remove();
+    // Ajouter nouveau badge si > 0
+    if(count > 0){
+      const bdg = document.createElement('span');
+      bdg.className = 'n-bdg';
+      bdg.textContent = count;
+      navEl.appendChild(bdg);
+    }
+  } catch(e){ console.error(e); }
+}
+
+async function adLoadDash(){
+  if(!fbOk()){['stEl','stAt','stPr'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='–'});
+    const ri=document.getElementById('dRecentIns');if(ri)ri.innerHTML='<div class="alt aw" style="margin:0">Mode démo – connectez Firebase.</div>';return;}
+  try{
+    const[el,pr,ins]=await Promise.all([fbQ('users','role','==','eleve'),fbQ('users','role','==','prof'),fbAll('inscriptions')]);
+    const at=ins.filter(i=>i.statut==='en_attente');
+    document.getElementById('stEl').textContent=el.length;
+    document.getElementById('stPr').textContent=pr.length;
+    document.getElementById('stAt').textContent=at.length;
+    const ri=document.getElementById('dRecentIns');
+    ri.innerHTML=at.slice(0,4).map(i=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--br)">
+      <div class="av avam">${(i.prenom||i.nom||'?')[0]}${(i.nom||'?')[0]}</div>
+      <div style="flex:1"><div style="font-weight:600">${i.prenom||''} ${i.nom||''}</div><div style="font-size:.78rem;color:var(--tm)">${i.classe} · ${i.date}</div></div>
+      <span class="bdg bam">En attente</span></div>`).join('')||'<div class="emp"><div class="emp-i">✅</div><div class="emp-t">Aucune demande</div></div>';
+  }catch(e){console.error(e)}
+}
+
+function ad_ins(){return`<div class="card">
+<div class="c-head"><div class="c-title">Demandes d'inscription</div></div>
+<div class="srch"><span>🔍</span><input placeholder="Rechercher..." oninput="filt(this.value,'insB')"></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Candidat</th><th>Classe</th><th>Date</th><th>Statut</th><th>Actions</th></tr></thead>
+<tbody id="insB"><tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--tm)"><div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto 8px"></div>Chargement...</td></tr></tbody>
+</table></div></div>`}
+
+async function adLoadIns(){
+  const tb=document.getElementById('insB');if(!tb)return;
+  if(!fbOk()){tb.innerHTML=`<tr><td colspan="5"><div class="alt aw" style="margin:0">Mode démo – connectez Firebase.</div></td></tr>`;return}
+  try{
+    // Charger UNIQUEMENT les inscriptions en attente
+    const snap = await firebase.firestore().collection('inscriptions')
+      .where('statut','==','en_attente')
+      .get();
+
+    const ins = snap.docs.map(d => ({id:d.id, ...d.data()}));
+
+    if(!ins.length){
+      tb.innerHTML=`<tr><td colspan="5"><div class="emp">
+        <div class="emp-i">✅</div>
+        <div class="emp-t">Aucune demande en attente</div>
+        <p style="font-size:.85rem">Toutes les inscriptions ont été traitées.</p>
+      </div></td></tr>`;
+      return;
+    }
+
+    tb.innerHTML=ins.map(i=>`<tr id="ir_${i.id}">
+      <td><div style="display:flex;align-items:center;gap:8px">
+        <div class="av avam" style="width:30px;height:30px;font-size:12px">${(i.prenom||i.nom||'?')[0]}${(i.nom||'?')[0]}</div>
+        <div><strong>${i.prenom||''} ${i.nom||''}</strong><br>
+        <span style="font-size:.75rem;color:var(--tm)">${i.email||''} · ${i.tel||''}</span></div>
+      </div></td>
+      <td><span class="bdg blu">${i.classe||'–'}</span></td>
+      <td>${i.date||'–'}</td>
+      <td><span class="bdg bam">En attente</span></td>
+      <td><div style="display:flex;gap:6px">
+        <button class="btn bsm bsu" onclick="valIns('${i.id}','${i.userId||''}')">✅ Valider</button>
+        <button class="btn bsm bd" onclick="refIns('${i.id}')">❌ Refuser</button>
+      </div></td>
+    </tr>`).join('');
+
+  }catch(e){
+    console.error(e);
+    tb.innerHTML=`<tr><td colspan="5"><div class="alt adr">${e.message}</div></td></tr>`;
+  }
+}
+
+async function valIns(id,uid){
+  if(!fbOk()){showToast('Mode dÃ©mo');return}
+  try {
+    const insRef = firebase.firestore().collection('inscriptions').doc(id);
+    const insSnap = await insRef.get();
+    if(!insSnap.exists) throw new Error('Demande introuvable.');
+    const ins = insSnap.data();
+    let eleveId = uid || ins.userId || ins.eleveId || '';
+    const eleveData = {
+      nom: ins.nom || '',
+      email: ins.email || '',
+      role: 'eleve',
+      classe: ins.classe || '',
+      dob: ins.dob || '',
+      sexe: ins.sexe || '',
+      tel: ins.tel || '',
+      parentId: ins.parentId || '',
+      parentNom: ins.parentNom || '',
+      statut: 'valide',
+      createdAt: ins.createdAt || new Date().toISOString(),
+      validatedAt: new Date().toISOString()
+    };
+    if(eleveId){
+      await firebase.firestore().collection('users').doc(eleveId).set(eleveData,{merge:true});
+    } else {
+      const newEleveRef = await firebase.firestore().collection('users').add(eleveData);
+      eleveId = newEleveRef.id;
+    }
+    await insRef.update({statut:'valide', userId:eleveId, eleveId, validatedAt:new Date().toISOString()});
+    // Supprimer la ligne du tableau immÃ©diatement
+    const row = document.getElementById(`ir_${id}`);
+    if(row){
+      row.style.transition = 'opacity 0.4s';
+      row.style.opacity = '0';
+      setTimeout(() => {
+        row.remove();
+        // Vérifier si le tableau est vide
+        const tbody = document.getElementById('insB');
+        if(tbody && tbody.querySelectorAll('tr').length === 0){
+          tbody.innerHTML = `<tr><td colspan="5"><div class="emp">
+            <div class="emp-i">✅</div>
+            <div class="emp-t">Toutes les inscriptions ont été traitées</div>
+          </div></td></tr>`;
+        }
+      }, 400);
+    }
+    showToast('✅ Inscription validée ! L\'élève peut maintenant se connecter.');
+    updateInsBadge();
+  } catch(e){ showToast('❌ Erreur : ' + e.message); }
+}
+
+async function refIns(id){
+  if(!fbOk()){showToast('Mode démo');return}
+  try {
+    await firebase.firestore().collection('inscriptions').doc(id).update({statut:'refusé'});
+    // Supprimer la ligne du tableau immédiatement
+    const row = document.getElementById(`ir_${id}`);
+    if(row){
+      row.style.transition = 'opacity 0.4s';
+      row.style.opacity = '0';
+      setTimeout(() => {
+        row.remove();
+        const tbody = document.getElementById('insB');
+        if(tbody && tbody.querySelectorAll('tr').length === 0){
+          tbody.innerHTML = `<tr><td colspan="5"><div class="emp">
+            <div class="emp-i">✅</div>
+            <div class="emp-t">Toutes les inscriptions ont été traitées</div>
+          </div></td></tr>`;
+        }
+      }, 400);
+    }
+    showToast('❌ Inscription refusée.');
+    updateInsBadge();
+  } catch(e){ showToast('❌ Erreur : ' + e.message); }
+}
+
+function ad_elv(){return`<div class="card">
+<div class="c-head"><div class="c-title">Liste des eleves par classe</div></div>
+<div class="srch"><span>Rechercher</span><input placeholder="Nom ou classe..." oninput="filt(this.value,'elvB')"></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Eleve</th><th>Email</th><th>Classe</th><th>Statut</th></tr></thead>
+<tbody id="elvB"><tr><td colspan="4" style="text-align:center;padding:2rem;color:var(--tm)"><div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto 8px"></div>Chargement...</td></tr></tbody>
+</table></div></div>`}
+
+async function adLoadElv(){
+  const tb=document.getElementById('elvB');if(!tb)return;
+  if(!fbOk()){tb.innerHTML=`<tr><td colspan="4"><div class="alt aw" style="margin:0">Mode demo - connectez Firebase.</div></td></tr>`;return}
+  try{
+    const [usersSnap, insSnap] = await Promise.all([
+      firebase.firestore().collection('users').where('role','==','eleve').get(),
+      firebase.firestore().collection('inscriptions').get()
+    ]);
+    const map = new Map();
+    usersSnap.docs.forEach(d=>{const data={id:d.id,...d.data()};map.set(data.id,data);});
+    insSnap.docs.forEach(d=>{
+      const i={id:d.id,...d.data()};
+      if(!isValidStatus(i.statut)) return;
+      const key=i.userId||i.eleveId||'ins_'+i.id;
+      if(!map.has(key)) map.set(key,{id:key,nom:i.nom||'',email:i.email||'',classe:i.classe||'',statut:'valide',parentId:i.parentId||'',source:'inscription'});
+    });
+    const all=Array.from(map.values());
+    if(!all.length){tb.innerHTML='<tr><td colspan="4"><div class="emp"><div class="emp-i">EL</div><div class="emp-t">Aucun eleve inscrit</div></div></td></tr>';return}
+    const rank=c=>{const idx=CLASSES.indexOf(c);return idx===-1?999:idx};
+    const groups={};
+    all.forEach(e=>{const c=cleanText(e.classe||'Sans classe');(groups[c]||(groups[c]=[])).push(e);});
+    const ordered=Object.keys(groups).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+    tb.innerHTML=ordered.map(cl=>{
+      const rows=groups[cl].sort((a,b)=>(a.nom||'').localeCompare(b.nom||'')).map(e=>`<tr>
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="av avbl" style="width:28px;height:28px;font-size:11px">${getIni(cleanText(e.nom||''))}</div>${cleanText(e.nom||'-')}</div></td>
+        <td style="font-size:.82rem;color:var(--tm)">${cleanText(e.email||'-')}</td>
+        <td><span class="bdg blu">${cleanText(e.classe||'-')}</span></td>
+        <td><span class="bdg ${isValidStatus(e.statut)?'bgr':'bam'}">${isValidStatus(e.statut)?'Inscrit':'En attente'}</span></td>
+      </tr>`).join('');
+      return `<tr style="background:var(--bg)"><td colspan="4" style="font-weight:700;color:var(--p);text-transform:uppercase">${cl} (${groups[cl].length})</td></tr>${rows}`;
+    }).join('');
+  }catch(e){tb.innerHTML=`<tr><td colspan="4"><div class="alt adr">${e.message}</div></td></tr>`}
+}
+function ad_prf(){return`<div class="card">
+<div class="c-head"><div class="c-title">Équipe enseignante</div>
+  <button class="btn bsm bp" onclick="toggleAddProf()">+ Ajouter un professeur</button>
+</div>
+<div id="addPrfF" style="display:none;border-top:1px solid var(--br);padding-top:1rem;margin-top:1rem">
+  <div class="alt ai">⚠️ Les professeurs ne peuvent pas s'auto-inscrire. Seule l'administration peut créer leurs comptes.</div>
+  <div class="g2">
+    <div class="fg"><label class="fl">Nom complet</label><input class="fc" id="aNom" placeholder="Prénom Nom"></div>
+    <div class="fg"><label class="fl">Email</label><input class="fc" type="email" id="aEmail" placeholder="prof@email.com"></div>
+    <div class="fg"><label class="fl">Matière principale</label><select class="fc" id="aMat">${MATIERES.map(m=>`<option>${m}</option>`).join('')}</select></div>
+    <div class="fg"><label class="fl">Mot de passe provisoire</label><input class="fc" type="password" id="aPwd" value="Gso2025!"></div>
+  </div>
+  <div class="fg"><label class="fl">Classes assignées</label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${CLASSES.map(c=>`<label style="display:flex;align-items:center;gap:4px;font-size:.82rem"><input type="checkbox" value="${c}" class="pcc"> ${c}</label>`).join('')}</div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:1rem">
+    <button class="btn bp" onclick="createProf()">Créer le compte professeur</button>
+    <button class="btn bs" onclick="toggleAddProf()">Annuler</button>
+  </div>
+</div>
+<div style="overflow-x:auto;margin-top:1rem"><table><thead><tr><th>Professeur</th><th>Matière</th><th>Classes</th><th>Email</th></tr></thead>
+<tbody id="prfB"><tr><td colspan="4" style="text-align:center;padding:2rem;color:var(--tm)"><div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto 8px"></div>Chargement...</td></tr></tbody>
+</table></div></div>`}
+
+function toggleAddProf(){const f=document.getElementById('addPrfF');f.style.display=f.style.display==='none'?'':'none'}
+
+async function createProf(){
+  if(!fbOk()){showToast('⚠️ Configurez Firebase pour créer des comptes');return}
+  const nom=document.getElementById('aNom').value.trim();
+  const email=document.getElementById('aEmail').value.trim();
+  const pwd=document.getElementById('aPwd').value;
+  const mat=document.getElementById('aMat').value;
+  const classes=[...document.querySelectorAll('.pcc:checked')].map(c=>c.value);
+  if(!nom||!email||!pwd){showToast('❌ Remplissez tous les champs');return}
+  try{
+    const{createUserWithEmailAndPassword}=window._fb;
+    const cred=await createUserWithEmailAndPassword(window._auth,email,pwd);
+    await fbSet('users',cred.user.uid,{nom,email,role:'prof',matiere:mat,classes,createdAt:new Date().toISOString()});
+    showToast(`✅ Compte créé pour ${nom}. Reconnectez-vous en tant qu'admin.`);
+    toggleAddProf();adLoadPrf();
+  }catch(e){const m={'auth/email-already-in-use':'Email déjà utilisé.'};showToast('❌ '+(m[e.code]||e.message))}
+}
+
+async function adLoadPrf(){
+  const tb=document.getElementById('prfB');if(!tb)return;
+  if(!fbOk()){tb.innerHTML=`<tr><td colspan="4"><div class="alt aw" style="margin:0">Mode démo – connectez Firebase.</div></td></tr>`;return}
+  try{
+    const pr=await fbQ('users','role','==','prof');
+    if(!pr.length){tb.innerHTML='<tr><td colspan="4"><div class="emp"><div class="emp-i">👨‍🏫</div><div class="emp-t">Aucun professeur</div></div></td></tr>';return}
+    tb.innerHTML=pr.map(p=>`<tr>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="av avam" style="width:30px;height:30px;font-size:12px">${getIni(p.nom)}</div>${p.nom}</div></td>
+      <td><span class="bdg bam">${p.matiere||'–'}</span></td>
+      <td>${(p.classes||[]).map(c=>`<span class="bdg bgray" style="margin:2px">${c}</span>`).join('')||'–'}</td>
+      <td style="font-size:.82rem;color:var(--tm)">${p.email||'–'}</td></tr>`).join('');
+  }catch(e){tb.innerHTML=`<tr><td colspan="4"><div class="alt adr">${e.message}</div></td></tr>`}
+}
+
+function ad_res(){return`
+<div class="card">
+  <div class="c-head">
+    <div class="c-title">Résultats des élèves</div>
+    <div style="display:flex;gap:8px">
+      <select class="fc" style="width:140px" id="resClasse" onchange="adLoadRes()">
+        <option value="">Toutes classes</option>
+        ${CLASSES.map(c=>`<option>${c}</option>`).join('')}
+      </select>
+      <select class="fc" style="width:130px" id="resTrim" onchange="adLoadRes()">
+        <option value="">Tous trimestres</option>
+        <option value="T1">1er Trimestre</option>
+        <option value="T2">2ème Trimestre</option>
+        <option value="T3">3ème Trimestre</option>
+      </select>
+    </div>
+  </div>
+  <div id="resStats" class="sg" style="grid-template-columns:repeat(3,1fr);margin-bottom:1rem">
+    <div class="sc"><div class="sl">Élèves évalués</div><div class="sv" id="rsNb">–</div></div>
+    <div class="sc"><div class="sl">Moyenne générale</div><div class="sv" id="rsMoy" style="color:var(--p)">–</div></div>
+    <div class="sc"><div class="sl">Taux de réussite</div><div class="sv" id="rsTaux" style="color:var(--s)">–</div></div>
+  </div>
+  <div class="srch"><span>🔍</span><input placeholder="Rechercher un élève..." oninput="filt(this.value,'resBody')"></div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Élève</th><th>Classe</th><th>Matière</th><th>Trimestre</th><th>Note</th><th>Appréciation</th></tr></thead>
+      <tbody id="resBody">
+        <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--tm)">
+          <div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto 8px"></div>
+          Chargement des résultats...
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>`}
+
+async function adLoadRes(){
+  const tbody = document.getElementById('resBody');
+  if(!tbody) return;
+
+  const filtClasse = document.getElementById('resClasse')?.value || '';
+  const filtTrim   = document.getElementById('resTrim')?.value || '';
+
+  tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--tm)">
+    <div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto 8px"></div>
+    Chargement...
+  </td></tr>`;
+
+  if(!fbOk()){
+    tbody.innerHTML = `<tr><td colspan="6"><div class="alt aw" style="margin:0">Mode démo – connectez Firebase pour voir les vrais résultats.</div></td></tr>`;
+    return;
+  }
+
+  try {
+    // Charger toutes les notes depuis Firestore
+    const notesSnap = await firebase.firestore().collection('notes').get();
+    let notes = notesSnap.docs.map(d => ({id:d.id, ...d.data()}));
+
+    // Filtrer par classe et trimestre si sélectionnés
+    if(filtClasse) notes = notes.filter(n => n.classe === filtClasse);
+    if(filtTrim)   notes = notes.filter(n => n.trim  === filtTrim);
+
+    if(!notes.length){
+      tbody.innerHTML = `<tr><td colspan="6"><div class="emp">
+        <div class="emp-i">📊</div>
+        <div class="emp-t">Aucun résultat trouvé</div>
+        <p style="font-size:.85rem">Les notes apparaîtront ici dès que les professeurs les saisissent.</p>
+      </div></td></tr>`;
+      // Reset stats
+      document.getElementById('rsNb').textContent   = '0';
+      document.getElementById('rsMoy').textContent  = '–';
+      document.getElementById('rsTaux').textContent = '–';
+      return;
+    }
+
+    // Charger les noms des élèves
+    const elevesSnap = await firebase.firestore().collection('users').where('role','==','eleve').get();
+    const elevesMap  = {};
+    elevesSnap.docs.forEach(d => { elevesMap[d.id] = d.data().nom; });
+
+    // Calculer les stats
+    const total   = notes.length;
+    const somme   = notes.reduce((s,n) => s + (parseFloat(n.note)||0), 0);
+    const moyenne = total > 0 ? (somme/total).toFixed(1) : '–';
+    const reussis = notes.filter(n => parseFloat(n.note) >= 10).length;
+    const taux    = total > 0 ? Math.round(reussis/total*100)+'%' : '–';
+
+    document.getElementById('rsNb').textContent   = total;
+    document.getElementById('rsMoy').textContent  = moyenne;
+    document.getElementById('rsTaux').textContent = taux;
+
+    // Afficher le tableau
+    tbody.innerHTML = notes.map(n => {
+      const note = parseFloat(n.note);
+      const nom  = elevesMap[n.eleveId] || '(élève supprimé)';
+      return `<tr>
+        <td><div style="display:flex;align-items:center;gap:8px">
+          <div class="av avbl" style="width:28px;height:28px;font-size:11px">${getIni(nom)}</div>
+          ${nom}
+        </div></td>
+        <td><span class="bdg blu">${n.classe||'–'}</span></td>
+        <td style="font-size:.85rem">${n.matiere||'–'}</td>
+        <td><span class="bdg bgray">${n.trim||'–'}</span></td>
+        <td><span class="nc ${nCls(note)}">${note}</span></td>
+        <td style="font-size:.85rem;color:var(--tm)">${nApp(note)}</td>
+      </tr>`;
+    }).join('');
+
+  } catch(e){
+    console.error(e);
+    tbody.innerHTML = `<tr><td colspan="6"><div class="alt adr">Erreur : ${e.message}</div></td></tr>`;
+  }
+}
+
+function ad_cls(){return`<div class="g2">${CLASSES.map(c=>`<div class="card">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="av avpu">${c.substring(0,2)}</div>
+    <div><div style="font-weight:700">${c}</div><div style="font-size:.78rem;color:var(--tm)" id="cc_${c.replace(/\s/g,'_')}">–</div></div>
+  </div></div>`).join('')}`}
+
+async function adLoadCls(){
+  if(!fbOk()){CLASSES.forEach(c=>{const el=document.getElementById(`cc_${c.replace(/\s/g,'_')}`);if(el)el.textContent='(mode démo)'});return}
+  try{
+    const eleves=await fbQ('users','role','==','eleve');
+    CLASSES.forEach(c=>{const n=eleves.filter(e=>e.classe===c).length;const el=document.getElementById(`cc_${c.replace(/\s/g,'_')}`);if(el)el.textContent=`${n} élève(s)`;});
+  }catch{}
+}
+
+// ─────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────
+function toggleSide(){
+  document.getElementById('app').classList.toggle('side-open');
+}
+
+function ad_pay(){return`
+<div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+  <div class="sc"><div class="si" style="background:#DCFCE7">💰</div><div class="sl">Total encaissé</div><div class="sv" style="color:var(--s)" id="payTotal">–</div><div class="ss">FCFA</div></div>
+  <div class="sc"><div class="si" style="background:#FEF3C7">⏳</div><div class="sl">En attente</div><div class="sv" style="color:var(--w)" id="payAttente">–</div><div class="ss">paiements</div></div>
+  <div class="sc"><div class="si" style="background:var(--pp)">👥</div><div class="sl">Élèves payés</div><div class="sv" id="payEleves">–</div></div>
+</div>
+<div class="card">
+  <div class="c-head"><div class="c-title">Historique des paiements</div>
+    <select class="fc" style="width:160px" onchange="adLoadPay()">
+      <option value="">Tous modes</option>
+      <option value="wave">Wave</option>
+      <option value="orange">Orange Money</option>
+      <option value="visa">Carte Visa</option>
+      <option value="especes">Espèces</option>
+    </select>
+  </div>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>Élève</th><th>Classe</th><th>Montant</th><th>Mode</th><th>Date</th><th>Statut</th><th>Action</th></tr></thead>
+    <tbody id="payBody"><tr><td colspan="7" style="text-align:center;padding:2rem">
+      <div class="spin" style="width:20px;height:20px;border-color:var(--br);border-top-color:var(--p);margin:0 auto 8px"></div>Chargement...
+    </td></tr></tbody>
+  </table></div>
+</div>`}
+
+async function adLoadPay(){
+  const tbody = document.getElementById('payBody'); if(!tbody) return;
+  if(!fbOk()){
+    tbody.innerHTML=`<tr><td colspan="7"><div class="alt aw" style="margin:0">Mode démo – connectez Firebase.</div></td></tr>`;
+    return;
+  }
+  try{
+    const snap = await firebase.firestore().collection('inscriptions').get();
+    const ins = snap.docs.map(d=>({id:d.id,...d.data()}));
+    let total = 0, attente = 0, payesCount = 0;
+    const FRAIS = {'6ème A':75000,'6ème B':75000,'5ème A':80000,'5ème B':80000,'4ème A':85000,'4ème B':85000,'3ème A':90000,'3ème B':90000,'2nde A':95000,'2nde B':95000,'1ère S':100000,'1ère L':100000,'Tle S':105000,'Tle L':105000};
+
+    tbody.innerHTML = ins.map(i=>{
+      const f = FRAIS[i.classe]||75000;
+      const paye = i.paiementStatut === 'payé';
+      if(paye){ total+=f; payesCount++; } else { attente++; }
+      return `<tr>
+        <td><strong>${i.prenom||''} ${i.nom||''}</strong></td>
+        <td><span class="bdg blu">${i.classe||'–'}</span></td>
+        <td><strong>${f.toLocaleString('fr-FR')} FCFA</strong></td>
+        <td>${i.modePaiement||'–'}</td>
+        <td>${i.date||'–'}</td>
+        <td id="pay_s_${i.id}"><span class="bdg ${paye?'bgr':'bam'}">${paye?'Payé':'En attente'}</span></td>
+        <td>${!paye?`<button class="btn bsm bsu" onclick="confirmerPaiement('${i.id}',${f})">✅ Confirmer</button>`:''}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7"><div class="emp"><div class="emp-i">💰</div><div class="emp-t">Aucun paiement</div></div></td></tr>';
+
+    const telEl = document.getElementById('payTotal');
+    const atEl  = document.getElementById('payAttente');
+    const peEl  = document.getElementById('payEleves');
+    if(telEl) telEl.textContent = total.toLocaleString('fr-FR');
+    if(atEl)  atEl.textContent  = attente;
+    if(peEl)  peEl.textContent  = payesCount;
+  }catch(e){ tbody.innerHTML=`<tr><td colspan="7"><div class="alt adr">${e.message}</div></td></tr>`; }
+}
+
+async function confirmerPaiement(id, montant){
+  if(!fbOk()){ showToast('Mode démo'); return; }
+  await firebase.firestore().collection('inscriptions').doc(id).update({paiementStatut:'payé', montant, datePaiement:new Date().toISOString()});
+  document.getElementById(`pay_s_${id}`).innerHTML = '<span class="bdg bgr">Payé</span>';
+  showToast('✅ Paiement confirmé !');
+}
+
+function ad_docs(){return`<div class="card">
+<div class="c-head"><div class="c-title">Documents soumis par les professeurs</div><button class="btn bo bsm" onclick="window.print()">Imprimer</button></div>
+<div class="srch"><span>Rechercher</span><input placeholder="Professeur, classe, objet..." oninput="filt(this.value,'profDocsB')"></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Professeur</th><th>Classe</th><th>Type</th><th>Objet</th><th>Fichier</th><th>Contenu</th></tr></thead>
+<tbody id="profDocsB"><tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--tm)">Chargement...</td></tr></tbody></table></div>
+</div>`}
+
+async function adLoadDocs(){
+  const tb=document.getElementById('profDocsB'); if(!tb)return;
+  if(!fbOk()){tb.innerHTML='<tr><td colspan="7"><div class="alt aw" style="margin:0">Mode demo - connectez Firebase.</div></td></tr>';return}
+  try{
+    const snap=await firebase.firestore().collection('prof_documents').get();
+    const docs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+    tb.innerHTML=docs.length?docs.map(d=>`<tr>
+      <td>${d.createdAt?new Date(d.createdAt).toLocaleDateString('fr-FR'):'-'}</td>
+      <td>${cleanText(d.profNom||'-')}<br><span style="font-size:.75rem;color:var(--tm)">${cleanText(d.matiere||'')}</span></td>
+      <td><span class="bdg blu">${cleanText(d.classe||'-')}</span></td>
+      <td>${cleanText(d.type||'-')}</td>
+      <td><strong>${cleanText(d.objet||'-')}</strong></td>
+      <td>${d.attachment?`<button class="btn bsm bo" onclick="openProfAttachment('${d.attachment.dataUrl}','${String(d.attachment.name||'document').replace(/'/g,'')}')">${cleanText(d.attachment.name||'Ouvrir')}</button>`:'-'}</td>
+      <td style="white-space:pre-wrap;max-width:420px">${cleanText(d.message||'-')}</td>
+    </tr>`).join(''):'<tr><td colspan="7"><div class="emp"><div class="emp-i">DOC</div><div class="emp-t">Aucun document soumis</div></div></td></tr>';
+  }catch(e){tb.innerHTML='<tr><td colspan="7"><div class="alt adr">'+e.message+'</div></td></tr>'}
+}
+function ad_etab(){return`
+<div class="g2">
+  <!-- INFOS ÉCOLE -->
+  <div class="card">
+    <div class="c-head"><div class="c-title">🏛️ Informations de l'établissement</div></div>
+    <div class="fg"><label class="fl">Nom de l'école</label><input class="fc" value="GSO – Collège &amp; Lycée Privé" id="etabNom"></div>
+    <div class="fg"><label class="fl">Directeur</label><input class="fc" value="Directeur GSO" id="etabDir"></div>
+    <div class="fg"><label class="fl">Adresse</label><input class="fc" placeholder="Adresse complète" id="etabAdr"></div>
+    <div class="fg"><label class="fl">Téléphone</label><input class="fc" placeholder="+221 77 000 00 00" id="etabTel"></div>
+    <div class="fg"><label class="fl">Email</label><input class="fc" placeholder="contact@gso.sn" id="etabEmail"></div>
+    <div class="fg"><label class="fl">Année scolaire</label><input class="fc" value="2025/2026" id="etabAnnee"></div>
+    <button class="btn bp" onclick="showToast('✅ Informations sauvegardées !')">💾 Sauvegarder</button>
+  </div>
+
+  <!-- STATISTIQUES -->
+  <div class="card">
+    <div class="c-head"><div class="c-title">📊 Statistiques générales</div></div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg);border-radius:var(--rs)">
+        <span>Total élèves</span><strong id="statTotalElv">–</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg);border-radius:var(--rs)">
+        <span>Total professeurs</span><strong id="statTotalPrf">–</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg);border-radius:var(--rs)">
+        <span>Inscriptions validées</span><strong id="statInsVal">–</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg);border-radius:var(--rs)">
+        <span>Paiements reçus</span><strong id="statPay">–</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--sl);border-radius:var(--rs)">
+        <span style="color:var(--s)"><strong>Total encaissé</strong></span><strong style="color:var(--s)" id="statTotal">–</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CALENDRIER SCOLAIRE -->
+<div class="card">
+  <div class="c-head"><div class="c-title">📅 Calendrier scolaire</div>
+    <button class="btn bsm bp" onclick="addCalEvent()">+ Ajouter</button>
+  </div>
+  <div id="calEvents" style="display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--pp);border-radius:var(--rs)">
+      <span style="font-size:1.2rem">📚</span>
+      <div style="flex:1"><div style="font-weight:600;font-size:.875rem">Rentrée scolaire</div><div style="font-size:.78rem;color:var(--tm)">02 Octobre 2025</div></div>
+      <span class="bdg bgr">Passé</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--wl);border-radius:var(--rs)">
+      <span style="font-size:1.2rem">📝</span>
+      <div style="flex:1"><div style="font-weight:600;font-size:.875rem">Compositions T1</div><div style="font-size:.78rem;color:var(--tm)">15–20 Décembre 2025</div></div>
+      <span class="bdg bam">À venir</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--wl);border-radius:var(--rs)">
+      <span style="font-size:1.2rem">📊</span>
+      <div style="flex:1"><div style="font-weight:600;font-size:.875rem">Conseil de classe T1</div><div style="font-size:.78rem;color:var(--tm)">10 Janvier 2026</div></div>
+      <span class="bdg bam">À venir</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--wl);border-radius:var(--rs)">
+      <span style="font-size:1.2rem">🎓</span>
+      <div style="flex:1"><div style="font-weight:600;font-size:.875rem">Examens de fin d'année</div><div style="font-size:.78rem;color:var(--tm)">Juin 2026</div></div>
+      <span class="bdg bam">À venir</span>
+    </div>
+  </div>
+</div>
+
+<!-- FRAIS DE SCOLARITÉ -->
+<div class="card">
+  <div class="c-head"><div class="c-title">💰 Frais de scolarité par classe</div>
+    <button class="btn bsm bp" onclick="showToast('✅ Frais sauvegardés !')">💾 Sauvegarder</button>
+  </div>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>Classe</th><th>Frais annuels (FCFA)</th><th>1ère tranche</th><th>2ème tranche</th></tr></thead>
+    <tbody>
+      ${['6ème A','6ème B','5ème A','5ème B','4ème A','4ème B','3ème A','3ème B','2nde A','2nde B','1ère S','1ère L','Tle S','Tle L'].map(c=>{
+        const f={'6ème':75000,'5ème':80000,'4ème':85000,'3ème':90000,'2nde':95000,'1ère':100000,'Tle':105000};
+        const montant = Object.entries(f).find(([k])=>c.startsWith(k))?.[1]||75000;
+        return `<tr>
+          <td><span class="bdg blu">${c}</span></td>
+          <td><input class="fc" type="number" value="${montant}" style="width:120px"></td>
+          <td><input class="fc" type="number" value="${Math.round(montant*0.6)}" style="width:120px"></td>
+          <td><input class="fc" type="number" value="${Math.round(montant*0.4)}" style="width:120px"></td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table></div>
+</div>`}
+
+function addCalEvent(){
+  showToast('Fonctionnalité : ajouter un événement au calendrier');
+}
+
+document.getElementById('authOv').addEventListener('click',function(e){if(e.target===this)closeM()});
+document.getElementById('lPwd').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
+function initApp(){
+  document.getElementById('loader').style.display='none';
+  document.getElementById('app').style.display='none';
+  document.getElementById('land').style.display='flex';
+  if(fbOk()){
+    window._fb.onAuthStateChanged(window._auth, async user=>{
+      if(user && !CU){
+        try {
+          const p = await fbGet('users', user.uid);
+          if(p){ CU=user; CUD=p; CR=p.role;
+            document.getElementById('land').style.display='none';
+            startApp(); return;
+          }
+        } catch(e){ console.log('Firestore error:', e); }
+      }
+      // Toujours afficher le landing si pas connecté
+      document.getElementById('land').style.display='flex';
+    });
+  }
+}
+if(window._fbReady)initApp();else document.addEventListener('fbReady',initApp);
+</script>
+<script>
+// Service Worker pour fonctionnement hors ligne
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('SW enregistré:', reg.scope))
+      .catch(err => console.log('SW erreur:', err));
+  });
+}
+
+// Bouton installation PWA
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Afficher bouton d'installation si disponible
+  const btn = document.getElementById('installBtn');
+  if(btn) btn.style.display = 'flex';
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
